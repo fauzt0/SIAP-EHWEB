@@ -98,4 +98,4 @@ if ! tmux -f /exec-daemon/tmux.portal.conf has-session -t "=${SESSION}" 2>/dev/n
 fi
 
 echo "cloud-start: MariaDB + HTTP http://127.0.0.1:${APP_PORT}/ (login /nat/login)"
-echo "cloud-start: usuarios demo en UserSeeder (superadmin@especialistashosting.com / superadmin123)"
+echo "cloud-start: login Shield UserSeeder — superadmin@especialistashosting.com / superadmin123 → /nat/"
