@@ -322,7 +322,7 @@ created_at, updated_at, deleted_at
 
 Cada servidor con costo recurrente apunta a un proveedor (`supplier_id`) y a **una** plantilla de `fin_recurring_expenses` (`recurring_expense_id`). El listado de servidores de un proveedor vive en la pantalla del plugin, filtrada por `supplier_id`. No hace falta un tab dentro de `SupplierController::show()`.
 
-`supplier.show.tabs` y `catalog.product.show.tabs` **no están cableados** en el núcleo v1. `registerHooks()` no debe registrarlos: el núcleo solo ejecuta `alert.detect` y `layout.footer`. El ítem de menú sale de `getSidebarItems()`, no del hook `sidebar.render`.
+`supplier.show.tabs` y `catalog.product.show.tabs` **no están cableados** (`PluginHookRegistry::wiredHooks()`). `registerHooks()` no debe registrarlos. El ítem de menú sale de `getSidebarItems()`, no del hook `sidebar.render`. Para tabs en offcanvas CRM/ventas usar solo hooks ya cableados (`crm.client.show.tabs`, `sales.order.show.tabs`, etc.; ver `ARQUITECTURA_PLUGIN_SYSTEM.md §6`).
 
 Hasta que el núcleo publique un hook de ficha, el plugin no inyecta HTML en la vista de proveedor. El dinero, los recordatorios y el porcentaje pagado se ven en Proveedores → Reportes y en Servicios recurrentes.
 

@@ -890,20 +890,43 @@ class PluginHookRegistry
 }
 ```
 
-### Catálogo de hooks — estado real de cableado (v1.1)
+### Catálogo de hooks — estado real de cableado (v1.2)
 
-Solo los hooks de la tabla **v1** se despachan en el ERP. Los de la tabla **reservado** están documentados pero **no tienen punto de dispatch**: registrarlos no produce ningún efecto (ver `AUDITORIA_PLUGIN_SYSTEM.md`, anexo B).
+**Fuente de verdad en código:** `PluginHookRegistry::wiredHooks()` y la salida de `php spark plugin:doctor`. Solo los hooks listados abajo tienen `doAction` / `doActionCollect` / `applyFilter` en el ERP. Los de la tabla **reservado** no tienen dispatch (ver `AUDITORIA_PLUGIN_SYSTEM.md`, anexo B).
 
-#### v1 — cableados y utilizables
+Detalle CRM/ventas/contabilidad: `agentic/004_crm_clients.md` y specs `plugin_001`–`006` (cada una indica qué hooks puede usar).
+
+#### Núcleo PLUGIN-000 (v1)
 
 | Hook | Tipo | Argumentos | Disparado en | Uso típico |
 |------|------|-----------|--------------|-----------|
-| `alert.detect` | Action (Collect) | `$user` | `AlertController::_detectAll()` | Plugin registra detectores de alertas |
-| `layout.footer` | Action | — | `user_loggedin_layout.php`, antes de `</body>` | JS global del plugin |
+| `alert.detect` | Action (Collect) | `$user` | `PluginManager::runAlertDetectors()` | Detectores §21 |
+| `layout.footer` | Action | — | `user_loggedin_layout.php` | JS/modales globales del plugin |
 
-Además del bus de eventos, el contrato v1 expone tres APIs directas (no son hooks): `getSidebarItems(User)` para el sidebar, `loadRoutes($routes)` para las rutas y `renderAssets()` para los assets declarados en el manifiesto.
+#### Extensiones ERP (v1.2 — cableadas tras CRM/ventas/contabilidad)
 
-#### Reservado — documentado, sin dispatch (no usar en las specs 001–006)
+| Hook | Tipo | Disparado en (resumen) |
+|------|------|-------------------------|
+| `crm.client.show.tabs` | Action (Collect) | `ClientCommerceBridge` → offcanvas CRM |
+| `crm.followup.created` | Action | `CrmFollowupModel` |
+| `sales.order.show.tabs` | Action (Collect) | `ClientCommerceBridge` → pedidos |
+| `sales.quote.show.tabs` | Action (Collect) | `ClientCommerceBridge` → cotizaciones |
+| `sales.order.created` | Action | `SalesOrderModel` |
+| `sales.order.item.prepare` | Filter | `SalesOrderModel` |
+| `sales.order.receipts.issued` | Action | `SalesReceiptScheduler` |
+| `sales.receipt.issued` | Action | `SalesReceiptModel` |
+| `sales.receipt.paid` | Action | `BillingPaymentModel` |
+| `sales.customer_po.created` | Action | `SalesCustomerPoModel` |
+| `sales.order.documents` | Action | `Sales\OrderController` |
+| `sales.collections.forecast` | Action | `CRM\ClientController`, `Sales\BillingController` |
+| `sales.document.html` | Filter | `SalesDocumentService` |
+| `accounting.ledger.posted` | Action | `AccountingPostingService` |
+
+Puente de tabs en UI: `App\Services\ClientCommerceBridge`; vistas consumen `plugin_tabs` (offcanvas). **PLUGIN-000b** formaliza el contrato de tabs/offcanvas y `dashboard.widgets` (aún pendiente).
+
+Además del bus, el contrato expone APIs directas (no son hooks): `getSidebarItems(User)`, `loadRoutes($routes)`, `renderAssets()`.
+
+#### Reservado — documentado, sin dispatch (no registrar en manifiesto)
 
 | Hook | Tipo | Destino previsto | Trabajo necesario antes de usarlo |
 |------|------|------------------|-----------------------------------|
@@ -917,7 +940,7 @@ Además del bus de eventos, el contrato v1 expone tres APIs directas (no son hoo
 | `user.can` | Filter | Autorización | No existe el `applyFilter()` correspondiente |
 | `routes.after_load` | Action | `Routes.php` | Alternativa redundante a `loadRoutes()` |
 
-> Los manifiestos deben declarar en `hooks` únicamente hooks v1. `php spark plugin:doctor` reporta como advertencia cualquier hook reservado.
+> Los manifiestos solo deben declarar hooks de las tablas **Núcleo** y **Extensiones ERP** anteriores. `php spark plugin:doctor` advierte hooks fuera de `wiredHooks()`.
 
 ---
 

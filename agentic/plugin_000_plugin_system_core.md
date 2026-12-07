@@ -72,7 +72,7 @@ Implementar la infraestructura del sistema de plugins en el ERP base: clases, ta
 | Permisos | Se registran en `sys_plugin_permissions` y se reflejan en el catálogo `AuthGroups.permissions` que consume la UI de usuarios. La asignación usa las tablas de Shield. Sin filtro propio. |
 | Migraciones | Namespace exacto `Plugins\{Directory}` registrado en runtime solo en el flujo de instalación/actualización. Historial acotado por namespace y borrado al desinstalar. |
 | Data safety | Nunca `DROP TABLE` en desinstalación: `RENAME` a `_bak_*` + dump SQL + fila en `sys_plugin_backups`. La purga es la única operación destructiva y exige confirmación textual. |
-| Hooks v1 cableados | `alert.detect` (Collect) y `layout.footer` (Action). El resto del catálogo queda **reservado** y no debe usarse (ver Anexo de hooks en `ARQUITECTURA_PLUGIN_SYSTEM.md §6`). |
+| Hooks cableados | Núcleo PLUGIN-000: `alert.detect`, `layout.footer`. Extensiones ERP v1.2: ver tabla en `ARQUITECTURA_PLUGIN_SYSTEM.md §6` y `PluginHookRegistry::wiredHooks()`. Hooks fuera de esa lista: **reservados** (sin dispatch). |
 | Sidebar y assets | API del plugin: `getSidebarItems(User)` y `renderAssets()` guiado por manifiesto. No se despacha `sidebar.render` ni `layout.head` en v1. |
 | Base de controladores | Los controladores de plugin extienden `App\Controllers\PluginSystem\PluginBaseController` (contrato estable, §8). |
 
@@ -998,7 +998,7 @@ El sandbox devuelve **401 Basic Auth** antes del login de Shield (DT-5), así qu
 2. Cada fila de `sys_plugins` tiene `class_dir` que apunta a una carpeta con `plugin.json`, y `main_class` autoloadable.
 3. Cada `plugin.json` en disco tiene `slug`/`directory`/`class` y `directory` coincide con la carpeta.
 4. `sys_plugin_permissions` contiene exactamente los permisos declarados por los manifiestos instalados (diferencia reportada).
-5. Los hooks declarados en los manifiestos pertenecen al contrato v1 (`alert.detect`, `layout.footer`); cualquier otro se reporta como reservado/no cableado.
+5. Los hooks declarados en los manifiestos deben estar en `PluginHookRegistry::wiredHooks()`; cualquier otro se reporta como reservado/desconocido.
 6. Migraciones pendientes por plugin (namespace registrado + `findNamespaceMigrations()` > 0 cuando hay carpeta `Database/Migrations`).
 
 Ejemplo de salida:
@@ -1032,7 +1032,7 @@ Plugin System — doctor
 | §11 | No aplica. |
 | §12 | Solo FontAwesome. |
 | §13 | Breadcrumb Inicio > Administrador > Plugins. |
-| §14 | `plugins_market.php` extiende `$layout`. |
+| §14 | `plugins_market.php` extiende `$layout`, `<main class="content">`, CSRF al inicio de `main`. |
 | §15 | `renderLayout()` en GET; `jsonWithCsrf()` en POST. |
 | §17 | `notifyShow()` en todo el feedback AJAX. |
 | §19 | `sys_*` sin soft-delete (tablas de registro). |
