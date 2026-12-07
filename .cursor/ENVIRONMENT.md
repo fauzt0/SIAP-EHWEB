@@ -7,7 +7,7 @@ Configuración versionada en el repo para que un agente nuevo **no necesite suba
 | Fase | Script | Contenido |
 |------|--------|-----------|
 | `install` (build / snapshot) | `.cursor/scripts/cloud-install.sh` | PHP 8.3 + extensiones, MariaDB, `composer install` |
-| `start` (cada arranque del VM) | `.cursor/scripts/cloud-start.sh` | MariaDB, `.env` demo, `migrate`, `AgentCloudBootstrapSeeder`, `php -S` en **8080** |
+| `start` (cada arranque del VM) | `.cursor/scripts/cloud-start.sh` | MariaDB, `.env` demo, migrate, seeds ERP, **demo `notas-internas`** + permisos, `php -S` **8080** |
 
 Log de arranque: `writable/logs/cloud-start.log`.
 
@@ -38,6 +38,8 @@ bash .cursor/scripts/cloud-install.sh
 bash .cursor/scripts/cloud-start.sh
 curl -sI http://127.0.0.1:8080/nat/login | head -5
 ```
+
+Tras `start`, el demo del sistema de plugins queda listo si existe `plugins/NotasInternas/plugin.json`: `plugin:doctor` sin errores y permiso `notasinternas.access` en superadmin/admin.
 
 ## URLs y login demo
 

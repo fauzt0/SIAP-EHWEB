@@ -57,7 +57,38 @@ chmod -R ug+rwX writable 2>/dev/null || true
 if [[ -f vendor/autoload.php ]]; then
   php spark migrate -n "CodeIgniter\\Shield" -all 2>/dev/null || true
   php spark migrate 2>/dev/null || true
-  php spark db:seed 'App\Database\Seeds\AgentCloudBootstrapSeeder' 2>/dev/null || true
+  php spark db:seed 'App\\Database\\Seeds\\AgentCloudBootstrapSeeder' 2>/dev/null || true
+
+  # Demo PLUGIN-000: Notas internas + permisos (idempotente; agentes en paralelo sin pasos manuales).
+  if [[ -f plugins/NotasInternas/plugin.json ]]; then
+    DB_ARGS=(-h 127.0.0.1 -u"${DB_USER}" -p"${DB_PASS}" "${DB_NAME}")
+    plugin_rows=0
+    if command -v mariadb &>/dev/null; then
+      plugin_rows="$(mariadb "${DB_ARGS[@]}" -N -e \
+        "SELECT COUNT(*) FROM sys_plugins WHERE slug = 'notas-internas'" 2>/dev/null || echo 0)"
+    fi
+
+    if [[ "${plugin_rows:-0}" -eq 0 ]]; then
+      echo "cloud-start: instalando plugin demo notas-internas…"
+      if ! php spark plugin:action install notas-internas; then
+        echo "cloud-start: aviso — install notas-internas no completó (revisar plugin:doctor)"
+      fi
+    else
+      plugin_status="$(mariadb "${DB_ARGS[@]}" -N -e \
+        "SELECT status FROM sys_plugins WHERE slug = 'notas-internas' LIMIT 1" 2>/dev/null || echo "")"
+      if [[ "${plugin_status}" == "inactive" ]]; then
+        echo "cloud-start: reactivando notas-internas…"
+        php spark plugin:action activate notas-internas 2>/dev/null || true
+      fi
+    fi
+
+    php spark db:seed 'App\\Database\\Seeds\\PluginDemoPermissionsSeeder' 2>/dev/null || true
+    if php spark plugin:doctor 2>&1 | grep -qE '0 errores'; then
+      echo "cloud-start: plugin:doctor OK (demo notas-internas)"
+    else
+      echo "cloud-start: aviso — plugin:doctor reportó incidencias (ver log)"
+    fi
+  fi
 fi
 
 SESSION="siap_http"

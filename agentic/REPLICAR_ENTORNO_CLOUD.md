@@ -18,7 +18,7 @@ Para VMs de agente en la nube (sin subagente solo para instalar PHP):
 | `.cursor/environment.json` | `install` + `start` referenciados por la pestaña **Environment** |
 | `.cursor/ENVIRONMENT.md` | Pasos para pegar JSON, disparar build y URLs de prueba |
 | `.cursor/scripts/cloud-install.sh` | APT + `composer install` (idempotente) |
-| `.cursor/scripts/cloud-start.sh` | MariaDB, `.env` demo, migrate, seed, HTTP `:8080` |
+| `.cursor/scripts/cloud-start.sh` | MariaDB, `.env` demo, migrate, seeds, demo `notas-internas` + permisos, HTTP `:8080` |
 
 ---
 
