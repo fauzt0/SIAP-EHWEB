@@ -27,6 +27,7 @@ $ctrl = file_get_contents(dirname(__DIR__) . '/app/Controllers/Admin/PluginMarke
 $routes = file_get_contents(dirname(__DIR__) . '/app/Config/Routes.php');
 
 pm_ok(is_string($view) && str_contains($view, 'id="csrf_token"'), 'vista: input CSRF en main');
+pm_ok(is_string($view) && str_contains($view, '<main class="content">'), 'vista: wrapper main.content (§14)');
 pm_ok(is_string($view) && ! str_contains($view, 'confirm('), 'vista: sin confirm() nativo');
 pm_ok(is_string($view) && str_contains($view, "purgeText.value !== 'ELIMINAR'"), 'vista: purga exige ELIMINAR');
 pm_ok(is_string($view) && str_contains($view, 'id="modalPurge"'), 'vista: modal de purga');
