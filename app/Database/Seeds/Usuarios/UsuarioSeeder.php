@@ -4,6 +4,11 @@ namespace App\Database\Seeds\Usuarios;
 
 use CodeIgniter\Database\Seeder;
 
+/**
+ * LEGADO: escribe en la tabla `usuario`, NO en Shield.
+ * El login de /nat/login usa UserSeeder (emails superadmin@ / admin@).
+ * No usar estas credenciales en el ERP actual.
+ */
 class UsuarioSeeder extends Seeder
 {
     public function run()
