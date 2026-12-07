@@ -5,6 +5,7 @@
 <?php $this->endSection(); ?>
 
 <?php $this->section('main'); ?>
+<input type="hidden" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" id="csrf_token">
 <?php
 $installed = $installed ?? [];
 $available = $available ?? [];
@@ -180,9 +181,8 @@ $settings  = $settings ?? null;
                             <?php endif; ?>
                         </p>
                         <?php if (empty($backup['restored_at'])): ?>
-                            <button type="button" class="btn btn-outline-primary btn-sm js-plugin-post"
-                                    data-url="<?= esc(route_to('admin.plugins.restore'), 'attr') ?>"
-                                    data-backup="<?= (int) $backup['id'] ?>">Restaurar</button>
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalRestore"
+                                    data-backup="<?= (int) $backup['id'] ?>" data-name="<?= esc($backup['plugin_name'] ?? '', 'attr') ?>">Restaurar</button>
                             <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalPurge"
                                     data-backup="<?= (int) $backup['id'] ?>" data-name="<?= esc($backup['plugin_name'] ?? '', 'attr') ?>">Purgar</button>
                         <?php endif; ?>
@@ -193,11 +193,30 @@ $settings  = $settings ?? null;
     </div>
 </div>
 
-<div class="modal fade" id="modalUninstall" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalRestore" tabindex="-1" aria-labelledby="modalRestoreTitle" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Desinstalar plugin</h5>
+                <h5 class="modal-title" id="modalRestoreTitle">Restaurar plugin</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Se restaurarán las tablas archivadas de <strong id="restore-name"></strong>. El plugin quedará instalado e inactivo.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="restore-go"
+                        data-url="<?= esc(route_to('admin.plugins.restore'), 'attr') ?>">Restaurar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalUninstall" tabindex="-1" aria-labelledby="modalUninstallTitle" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalUninstallTitle">Desinstalar plugin</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
@@ -216,11 +235,11 @@ $settings  = $settings ?? null;
     </div>
 </div>
 
-<div class="modal fade" id="modalPurge" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalPurge" tabindex="-1" aria-labelledby="modalPurgeTitle" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Purgar datos</h5>
+                <h5 class="modal-title" id="modalPurgeTitle">Purgar datos</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
@@ -248,6 +267,42 @@ $settings  = $settings ?? null;
         return document.getElementById('csrf_token');
     }
 
+    function applyCsrf(response, data) {
+        const el = tokenEl();
+        if (!el) {
+            return;
+        }
+        const next = response.headers.get(headerName);
+        if (next) {
+            el.value = next;
+        }
+        if (data && data.csrf) {
+            el.value = data.csrf;
+        }
+        document.querySelectorAll('input[id="csrf_token"]').forEach(function (node) {
+            node.value = el.value;
+        });
+    }
+
+    function offerRestore(backupId, message) {
+        const modalEl = document.getElementById('modalRestore');
+        if (!modalEl || typeof bootstrap === 'undefined') {
+            if (typeof notifyShow === 'function') {
+                notifyShow(message || 'Hay un respaldo pendiente. Restaura esos datos.', 'warning');
+            }
+            return;
+        }
+        modalEl.dataset.backup = String(backupId);
+        const name = document.getElementById('restore-name');
+        if (name && !name.textContent) {
+            name.textContent = 'este plugin';
+        }
+        if (typeof notifyShow === 'function') {
+            notifyShow(message || 'Hay un respaldo pendiente.', 'warning');
+        }
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
     function pluginPost(url, fields) {
         const el = tokenEl();
         const body = new URLSearchParams(fields);
@@ -259,13 +314,11 @@ $settings  = $settings ?? null;
             headers[headerName] = el.value;
         }
         return fetch(url, { method: 'POST', headers: headers, body: body }).then(async function (response) {
-            const next = response.headers.get(headerName);
-            if (next && el) {
-                el.value = next;
-            }
             const data = await response.json().catch(function () { return {}; });
-            if (data.csrf && el) {
-                el.value = data.csrf;
+            applyCsrf(response, data);
+            if (data.backup_id) {
+                offerRestore(data.backup_id, data.message);
+                return;
             }
             if (!response.ok || data.success === false) {
                 if (typeof notifyShow === 'function') {
@@ -296,6 +349,28 @@ $settings  = $settings ?? null;
             pluginPost(button.dataset.url, fields);
         });
     });
+
+    const restoreModal = document.getElementById('modalRestore');
+    const restoreGo = document.getElementById('restore-go');
+    if (restoreModal) {
+        restoreModal.addEventListener('show.bs.modal', function (event) {
+            const trigger = event.relatedTarget;
+            if (trigger && trigger.dataset.backup) {
+                restoreModal.dataset.backup = trigger.dataset.backup;
+            }
+            const name = document.getElementById('restore-name');
+            if (name && trigger && trigger.dataset.name) {
+                name.textContent = trigger.dataset.name;
+            }
+        });
+    }
+    if (restoreGo && restoreModal) {
+        restoreGo.addEventListener('click', function () {
+            pluginPost(restoreGo.dataset.url, {
+                backup_id: restoreModal.dataset.backup || ''
+            });
+        });
+    }
 
     const uninstallModal = document.getElementById('modalUninstall');
     if (uninstallModal) {
