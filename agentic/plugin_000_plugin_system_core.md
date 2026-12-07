@@ -44,7 +44,7 @@ Estas reglas pisan cualquier bloque anterior de este archivo que las contradiga.
 5. **SQL (V12-5).** Solo identificadores `[A-Za-z0-9_]`. El `DROP` y el `RENAME` de vuelta exigen el patrón `_bak_{prefijo}…_{YYYYmmdd}_{His}`. `backup_file` debe ser `plugins/backups/{slug}_{stamp}.sql` y su `realpath` debe quedar bajo `WRITEPATH/plugins/backups/`. Si `RENAME TABLE` lanza, se elimina la fila recién insertada y el `.sql`: la sentencia es atómica, así que no hay tablas a medio renombrar.
 6. **Bus de hooks (V12-6).** `doAction`, `doActionCollect` y `applyFilter` envuelven cada callback en `try/catch` + `log_message('error')`. Un filtro que falla deja el valor anterior. No hay caché del listado.
 7. **Assets y gitignore (V12-7).** `renderAssets()` sigue leyendo `FCPATH.'plugins/{slug}/'`. En web `FCPATH` es `public_html/`. Ignorar `public_html/plugins/*` y `writable/plugins/backups/*` (conservar `index.html`).
-8. **Footer (V12-8).** El `doAction('layout.footer')` va después de `pageFooterScripts` y `scripts`, antes de `</html>`.
+8. **Footer (V12-8).** El `doAction('layout.footer')` va después de `pageFooterScripts` y `scripts`, antes de `</html>`. Los widgets de ese hook **no hacen POST al pintar la página** (DOCUMENTACION_TECNICA.md §2.D): lecturas GET AJAX; mutaciones POST con renovación CSRF. Las vistas de plugin envuelven el HTML en `<main class="content">` (§14).
 9. **Market en el sidebar (V12-9).** Ítem «Plugins» visible con `admin.manage-plugins`.
 10. **CLI (V12-10).** `plugin:doctor` y `plugin:action {install|activate|deactivate|uninstall|restore|purge|update}`. `purge` y la desinstalación destructiva exigen el argumento `ELIMINAR` donde corresponda. `uninstall` sigue exigiendo status `inactive`.
 11. **Sin ZIP y sin versión de ERP (V12-11).**
@@ -822,6 +822,7 @@ Los controladores de plugin (`Plugins\X\Controllers\...`) y el Market necesitan 
 | `protected UserActivityLogsModel $activityLogModel` | Instanciado en `initController()`. |
 | `protected function assertAjaxPost(): void` | Si no es AJAX+POST → `PageNotFoundException`, igual que las bases por módulo. |
 | `protected function jsonWithCsrf(array $payload = []): ResponseInterface` | Añade `csrf => csrf_hash()` si falta y devuelve JSON. |
+| `protected function assertAjax(): void` | §1 — 404 si no es AJAX (lecturas GET de widgets). |
 | `protected function assertPermission(string $permission): void` | `auth()->user()->can($permission)` o 403 (§7). |
 
 Este archivo es **contrato congelado**: los plugins 001–006 dependen de él. Cualquier cambio futuro debe ser retrocompatible y registrarse en `§2`.

@@ -132,6 +132,16 @@ fetch(url, {
 })
 ```
 
+### D. Peticiones concurrentes y plugins (`layout.footer`)
+
+Cada POST regenera el token. Dos POST en paralelo (por ejemplo DataTables de un módulo del ERP y un `fetch` de un plugin) invalidan el mismo hash: una de las dos peticiones recibe `SecurityException` y la tabla queda vacía.
+
+Reglas:
+
+1. El layout autenticado ya incluye `#csrf_token`. No duplicar el input en la vista del plugin.
+2. Los widgets globales inyectados en `layout.footer` **no deben hacer POST al cargar la página**. Las lecturas del menú superior / dashboard usan **GET AJAX** (`X-Requested-With: XMLHttpRequest`). Las mutaciones siguen en POST con renovación del token.
+3. Toda vista de plugin (y de módulo) envuelve el contenido en `<main class="content">` (§14). Sin esa clase AppStack no aplica el margen del área útil y el contenido queda pegado al sidebar o al borde derecho.
+
 ---
 
 

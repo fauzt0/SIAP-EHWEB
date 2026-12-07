@@ -587,18 +587,27 @@ class AlertController extends BaseController
      */
     private function _detectWorkersWithoutSchedule(): array
     {
-        $db   = db_connect();
+        $db    = db_connect();
         $today = date('Y-m-d');
+        $join  = 'hws.profile_id = hp.id AND hws.deleted_at IS NULL';
+        $binds = [];
+        if ($db->fieldExists('start_date', 'hr_worker_schedules')) {
+            $join .= ' AND hws.start_date <= ?';
+            $binds[] = $today;
+        }
+        if ($db->fieldExists('end_date', 'hr_worker_schedules')) {
+            $join .= ' AND (hws.end_date IS NULL OR hws.end_date >= ?)';
+            $binds[] = $today;
+        }
+
         $rows = $db->query("
             SELECT hp.id, hp.first_name, hp.last_name
             FROM hr_profiles hp
             INNER JOIN hr_employment_data hed ON hed.profile_id = hp.id AND hed.status = 'active'
-            LEFT JOIN hr_worker_schedules hws ON hws.profile_id = hp.id
-                AND hws.deleted_at IS NULL
-                AND (hws.end_date IS NULL OR hws.end_date >= ?)
+            LEFT JOIN hr_worker_schedules hws ON {$join}
             WHERE hp.deleted_at IS NULL AND hws.id IS NULL
             LIMIT 10
-        ", [$today])->getResult();
+        ", $binds)->getResult();
 
         $alerts = [];
         foreach ($rows as $row) {

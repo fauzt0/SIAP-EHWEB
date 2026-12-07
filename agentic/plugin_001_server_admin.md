@@ -743,7 +743,7 @@ Grupos sugeridos al instalar:
 | §11 | `<input type="date">` para fechas. `d/m/Y` en UI |
 | §12 | FontAwesome: `fa-server`, `fa-terminal`, `fa-globe`, `fa-book` |
 | §13 | Breadcrumbs en todas las vistas de página completa |
-| §14 | Vistas extienden `$layout` del ERP |
+| §14 | Vistas extienden `$layout` del ERP y usan `<main class="content">` |
 | §15 | `renderLayout()` para GET. `jsonWithCsrf()` para POST |
 | §17 | `notifyShow()` — cero `alert()` |
 | §18 | Uploads (claves SSH) en `WRITEPATH/uploads/plugins/server-admin/` |

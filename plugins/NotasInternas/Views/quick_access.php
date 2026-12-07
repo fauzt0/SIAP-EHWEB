@@ -313,7 +313,13 @@ $header   = $niHeader ?? 'X-CSRF-TOKEN';
     }
 
     function load() {
-        post(listUrl, {}).then(function (data) {
+        fetch(listUrl, {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(function (response) {
+            return response.json().catch(function () { return {}; });
+        }).then(function (data) {
             notes = data.success && Array.isArray(data.response) ? data.response : [];
             renderMenu();
             renderDash();

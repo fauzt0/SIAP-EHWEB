@@ -1640,7 +1640,7 @@ class PluginTestCase extends \CodeIgniter\Test\CIUnitTestCase
 | § | Cómo el Plugin System lo garantiza |
 |---|-----------------------------------|
 | §1 | Los controladores de plugin extienden `App\Controllers\PluginSystem\PluginBaseController`, que aporta `assertAjaxPost()`, `jsonWithCsrf()`, `assertPermission()` y `$activityLogModel`. El `BaseController` del ERP **no** tiene esos helpers (hoy viven duplicados en las bases por módulo) |
-| §2 | Los layouts del ERP ya tienen CSRF. Las vistas de plugins extienden el mismo `$layout` que incluye el token |
+| §2 | Los layouts del ERP ya tienen `#csrf_token`. Las vistas de plugins **no duplican** ese input. `layout.footer` no dispara POST al cargar: lecturas GET AJAX; mutaciones POST con header CSRF. Ver DOCUMENTACION_TECNICA.md §2.D |
 | §3 | Rutas de plugins con alias `'as' => 'plugin.slug.accion'`. Nunca `site_url()` en vistas de plugins |
 | §4 | El sidebar de plugins se renderiza con `PluginManager::renderSidebar()` y sus ítems usan `url_is()` |
 | §5/§16 | `DataTableTrait` está disponible para cualquier Modelo de plugin via `use \App\Traits\DataTableTrait` |
@@ -1652,7 +1652,7 @@ class PluginTestCase extends \CodeIgniter\Test\CIUnitTestCase
 | §11 | Fechas en ISO en DB, `d/m/Y` en UI, `<input type="date">` en forms |
 | §12 | Solo FontAwesome en vistas de plugins (no Lucide) |
 | §13 | Breadcrumbs usando `App\Libraries\Breadcrumb` con las clases del ERP |
-| §14 | Vistas de plugins extienden `<?= $this->extend($layout) ?>` — el mismo layout del ERP |
+| §14 | Vistas de plugins extienden `<?= $this->extend($layout) ?>` y el bloque `main` lleva `<main class="content">` (margen AppStack; sin esa clase el contenido queda pegado al sidebar o al borde) |
 | §15 | `$viewData` + `renderLayout()` para GET. `setOutputSuccess()`/`setOutputError()` + `jsonWithCsrf()` para AJAX |
 | §16 | DataTableTrait con `$column_order` y `$column_search` en modelos del plugin |
 | §17 | `notifyShow()` para feedback AJAX. Nunca `alert()` |

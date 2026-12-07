@@ -200,7 +200,7 @@ Si `server-admin` está activo:
 | §11 | `<input type="date">` no aplica; fechas mostradas en `d/m/Y H:i` |
 | §12 | FontAwesome: `fa-wordpress`, `fa-globe`, `fa-plug`, `fa-users` |
 | §13 | Breadcrumbs en vistas |
-| §14 | Vistas extienden `$layout` |
+| §14 | Vistas extienden `$layout` y usan `<main class="content">` |
 | §15 | `renderLayout()` para GET. `jsonWithCsrf()` para POST |
 | §17 | `notifyShow()` para feedback. Nunca `alert()` |
 | §18 | Credenciales API almacenadas cifradas en DB (campo `api_password` con AES-256) — no en archivos |
