@@ -338,7 +338,7 @@ Hook disparado: `catalog.product.show.tabs` → muestra en la ficha del producto
 
 ### 8.3 Integración con CRM/Clientes (Plugin CRM, futuro)
 
-Cuando el plugin CRM esté instalado, el hook `crm.client.show.tabs` mostrará los servidores/dominios asociados al cliente.
+El hook `crm.client.show.tabs` (PLUGIN-000b) añade una **pestaña** en el offcanvas del cliente. Devolver una lista de slots `{id, title, icon, html, order}` según `plugin_000b_tabs_dashboard.md`. No pintar HTML suelto ni usar hooks de proveedor/catálogo.
 
 La tabla `plg_srvadm_domains.crm_client_id` ya tiene la FK preparada.
 

@@ -101,6 +101,7 @@ $manifest = json_decode((string) file_get_contents(dirname(__DIR__) . '/plugins/
 $description = is_array($manifest) ? trim((string) ($manifest['description'] ?? '')) : '';
 ni_ok(mb_strlen($description) >= 40 && str_contains($description, '/nat/'), 'Notas internas describe el fijado en el inicio');
 ni_ok(is_string($plugin) && str_contains($plugin, 'layout.footer'), 'el acceso rápido entra por layout.footer');
+ni_ok(is_string($plugin) && str_contains($plugin, 'dashboard.widgets'), 'notas fijadas usan dashboard.widgets (PLUGIN-000b)');
 ni_ok(is_file(dirname(__DIR__) . '/plugins/NotasInternas/Views/quick_access.php'), 'existe la vista del listado rápido');
 
 if ($failed > 0) {

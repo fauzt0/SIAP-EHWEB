@@ -7,12 +7,66 @@ namespace Plugins\NotasInternas;
 use App\Libraries\PluginSystem\BasePlugin;
 use App\Libraries\PluginSystem\PluginHookRegistry;
 use CodeIgniter\Shield\Entities\User;
+use Plugins\NotasInternas\Models\NoteModel;
+use Throwable;
 
 class NotasInternasPlugin extends BasePlugin
 {
     public function registerHooks(): void
     {
         PluginHookRegistry::addAction('layout.footer', [$this, 'renderQuickAccess']);
+        PluginHookRegistry::addAction('dashboard.widgets', [$this, 'dashboardWidgets']);
+    }
+
+    /**
+     * Notas fijadas en /nat/ vía PLUGIN-000b (GET del dashboard, sin POST al pintar).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function dashboardWidgets(?User $user = null): array
+    {
+        if ($user === null || ! $user->can('notasinternas.access')) {
+            return [];
+        }
+
+        try {
+            $notes = (new NoteModel())->forUser((int) $user->id);
+        } catch (Throwable $e) {
+            log_message('error', '[NotasInternas] dashboard: {message}', ['message' => $e->getMessage()]);
+
+            return [];
+        }
+
+        $pinned = [];
+        foreach ($notes as $row) {
+            if (! empty($row['is_pinned'])) {
+                $pinned[] = $row;
+            }
+        }
+        if ($pinned === []) {
+            return [];
+        }
+
+        $index = (string) route_to('notasinternas.index');
+        $cards = '';
+        foreach ($pinned as $note) {
+            $color = NoteContent::normalizeColor((string) ($note['color'] ?? ''));
+            $title = esc((string) ($note['title'] ?: 'Sin título'));
+            $body  = NoteContent::sanitizeBody((string) ($note['body'] ?? ''));
+            $cards .= '<article class="card mb-2" style="background:' . esc($color, 'attr') . '">'
+                . '<div class="card-body py-2"><h3 class="h6 mb-1">' . $title . '</h3>'
+                . '<div class="small">' . $body . '</div></div></article>';
+        }
+
+        return [[
+            'id'         => 'notas-internas-pinned',
+            'title'      => 'Notas fijadas',
+            'icon'       => 'fa-thumbtack',
+            'html'       => $cards . '<a class="small" href="' . esc($index, 'attr') . '">Abrir Notas internas</a>',
+            'col'        => 12,
+            'order'      => 10,
+            'permission' => 'notasinternas.access',
+        ]];
     }
 
     /**

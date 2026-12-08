@@ -921,8 +921,9 @@ Detalle CRM/ventas/contabilidad: `agentic/004_crm_clients.md` y specs `plugin_00
 | `sales.collections.forecast` | Action | `CRM\ClientController`, `Sales\BillingController` |
 | `sales.document.html` | Filter | `SalesDocumentService` |
 | `accounting.ledger.posted` | Action | `AccountingPostingService` |
+| `dashboard.widgets` | Action (Collect) | `Dashboard\Home` → `PluginSlotCollector::widgets()` |
 
-Puente de tabs en UI: `App\Services\ClientCommerceBridge`; vistas consumen `plugin_tabs` (offcanvas). **PLUGIN-000b** formaliza el contrato de tabs/offcanvas y `dashboard.widgets` (aún pendiente).
+Puente de tabs: `ClientCommerceBridge` + `PluginSlotCollector` (contrato en `plugin_000b_tabs_dashboard.md`). La UI usa `erpPluginTabs` / pestañas Bootstrap, no alertas sueltas.
 
 Además del bus, el contrato expone APIs directas (no son hooks): `getSidebarItems(User)`, `loadRoutes($routes)`, `renderAssets()`.
 
@@ -932,7 +933,6 @@ Además del bus, el contrato expone APIs directas (no son hooks): `getSidebarIte
 |------|------|------------------|-----------------------------------|
 | `sidebar.render` | Action | `loggedin_sidebar.php` | Duplicado de `getSidebarItems()`: decidir uno de los dos mecanismos |
 | `layout.head` | Action | `<head>` del layout | Hoy `renderAssets()` cubre el caso |
-| `dashboard.widgets` | Action (Collect) | Vista de dashboard | Añadir el punto de dispatch en la vista |
 | `catalog.product.show.tabs` | Action (Collect) | Ficha de producto | `CatalogProductController` no tiene `show()`: definir el mecanismo real |
 | `supplier.show.tabs` | Action (Collect) | Offcanvas de proveedor | `SupplierController::show()` devuelve JSON; los tabs viven en `suppliers_index.php` |
 | `worker.show.tabs` | Action (Collect) | Ficha de trabajador | `HR\WorkerController` solo tiene `show_ajax()` |

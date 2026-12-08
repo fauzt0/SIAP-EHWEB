@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Libraries\PluginSystem\PluginHookRegistry;
+use App\Libraries\PluginSystem\PluginSlotCollector;
 use App\Models\CRM\CrmClientModel;
 use App\Models\CRM\CrmPluginLinkModel;
 
@@ -24,9 +24,7 @@ final class ClientCommerceBridge
      */
     public function collectClientTabs(int $clientId): array
     {
-        $tabs = PluginHookRegistry::doActionCollect('crm.client.show.tabs', $clientId);
-
-        return is_array($tabs) ? $tabs : [];
+        return PluginSlotCollector::tabs('crm.client.show.tabs', $clientId);
     }
 
     /**
@@ -34,9 +32,7 @@ final class ClientCommerceBridge
      */
     public function collectOrderTabs(int $orderId): array
     {
-        $tabs = PluginHookRegistry::doActionCollect('sales.order.show.tabs', $orderId);
-
-        return is_array($tabs) ? $tabs : [];
+        return PluginSlotCollector::tabs('sales.order.show.tabs', $orderId);
     }
 
     /**
@@ -44,9 +40,7 @@ final class ClientCommerceBridge
      */
     public function collectQuoteTabs(int $quoteId): array
     {
-        $tabs = PluginHookRegistry::doActionCollect('sales.quote.show.tabs', $quoteId);
-
-        return is_array($tabs) ? $tabs : [];
+        return PluginSlotCollector::tabs('sales.quote.show.tabs', $quoteId);
     }
 
     /**

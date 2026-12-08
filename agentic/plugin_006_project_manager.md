@@ -17,6 +17,7 @@ Sistema de gestión de proyectos y tareas integrado al ERP:
 - Comentarios en tareas con mención de usuarios (`@usuario`)
 - Reportes de avance: % completado, horas estimadas vs reales, carga por persona
 - Alertas de tareas vencidas y hitos próximos
+- Widget de “Mis tareas” / resumen en `/nat` vía `dashboard.widgets` (PLUGIN-000b, `plugin_000b_tabs_dashboard.md`). Tabs de cliente/pedido si el proyecto se vincula a CRM: `crm.client.show.tabs` / `sales.order.show.tabs`, nunca hooks reservados.
 
 ---
 

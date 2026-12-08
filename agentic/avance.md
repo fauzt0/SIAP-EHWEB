@@ -49,7 +49,7 @@ El sprint `8945ab0` (documentos legales, bitácora, nóminas, etc.) está en la 
 
 **Fuera de PLUGIN-000 (abierto):**
 
-- [ ] **[PLUGIN-000b]** Tabs en offcanvas + `dashboard.widgets` (bloquea 001 y 006)
+- [x] **[PLUGIN-000b]** Tabs en offcanvas + `dashboard.widgets` (`plugin_000b_tabs_dashboard.md`)
 - [ ] **[PLUGIN-001]** … **[PLUGIN-006]** — revisar hooks contra contrato v1; no codificar sin revisión humana
 
 ---

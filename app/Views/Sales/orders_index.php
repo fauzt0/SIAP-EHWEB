@@ -135,7 +135,7 @@ document.addEventListener('click', async e=>{
   const docs = (o.documents||[]).map(d=>`<div class="small"><a href="<?= site_url('nat/sales/orders/documents') ?>/${d.id}">${d.original_name}</a></div>`).join('') || '<p class="text-muted small">Sin adjuntos</p>';
   const recs = (o.receipts||[]).map(r=>`<div class="small"><a target="_blank" href="<?= site_url('nat/sales/documents/receipt') ?>/${r.id}">${r.receipt_number}</a> · ${r.receipt_kind||''} · ${r.collection_status||r.status} · $${r.total_amount}</div>`).join('') || '<p class="text-muted small">Sin recibos</p>';
   const pdf = '<?= site_url('nat/sales/documents/order') ?>/' + o.id;
-  document.getElementById('oc-order-body').innerHTML = `<p class="fw-bold">${o.order_number||('#'+o.id)}</p>
+  const orderCore = `<p class="fw-bold">${o.order_number||('#'+o.id)}</p>
     <div class="d-flex gap-2 mb-2"><a class="btn btn-sm btn-outline-secondary" target="_blank" href="${pdf}/html">Vista previa</a><a class="btn btn-sm btn-outline-danger" target="_blank" href="${pdf}">PDF</a><a class="btn btn-sm btn-outline-dark" target="_blank" href="${pdf}?action=download">Descargar</a></div>
     <h6>Partidas individuales</h6>${items}
     <h6 class="mt-3">OC del cliente</h6>${pos}
@@ -143,8 +143,12 @@ document.addEventListener('click', async e=>{
     <h6>Recibos / prefacturas</h6>${recs}
     <h6 class="mt-3">Documentos</h6>${docs}
     <button class="btn btn-sm btn-outline-secondary" id="btn-odoc">Adjuntar</button>
-    <h6 class="mt-3">Servicios</h6>` + (o.services||[]).map(s=>`<div class="small">${s.reference_name} · ${s.billing_cycle} · ${s.next_due_date||''}</div>`).join('') +
-    (j.response.plugin_tabs||o.plugin_tabs||[]).map(t=>`<div class="alert alert-light mt-2">${t.title||''}${t.html||''}</div>`).join('');
+    <h6 class="mt-3">Servicios</h6>` + (o.services||[]).map(s=>`<div class="small">${s.reference_name} · ${s.billing_cycle} · ${s.next_due_date||''}</div>`).join('');
+  if (typeof erpOffcanvasWithPluginTabs === 'function') {
+    erpOffcanvasWithPluginTabs(document.getElementById('oc-order-body'), orderCore, j.response.plugin_tabs||o.plugin_tabs||[], 'oc-order-plg');
+  } else {
+    document.getElementById('oc-order-body').innerHTML = orderCore;
+  }
   bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('oc-order')).show();
 });
 document.addEventListener('change', async e=>{

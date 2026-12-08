@@ -110,7 +110,7 @@ Ver `agentic/AUDITORIA_ARQUITECTURA.md` Apéndice D.
 
 ### Plugin System Core
 - [x] PLUGIN-000 núcleo (Manager, mercado, doctor, backups)
-- [ ] PLUGIN-000b tabs offcanvas + `dashboard.widgets`
+- [x] PLUGIN-000b tabs offcanvas + `dashboard.widgets`
 - [ ] PLUGIN-001 … PLUGIN-006 (ver lista anterior en historial de git del TODO o `agentic/avance.md`)
 
 *(Detalle de checkboxes históricos conservado en commits previos de este archivo si se necesita trazabilidad.)*

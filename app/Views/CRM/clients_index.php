@@ -111,7 +111,6 @@
         <dl class="row small mb-0" id="oc-datos"></dl>
         <h6 class="mt-3">Contactos</h6>
         <div id="oc-contacts"></div>
-        <div id="oc-plugin-tabs" class="mt-3"></div>
       </div>
       <div class="tab-pane fade" id="oc-tab-fiscal"><div id="oc-billing"></div></div>
       <div class="tab-pane fade" id="oc-tab-seg">
@@ -495,8 +494,15 @@ function renderOffcanvas(d){
   const fc = d.forecast_next || {};
   document.getElementById('oc-forecast').innerHTML = `$${(Number(fc.total_estimated)||0).toFixed(2)} · ${fc.count||0} vencimiento(s)<br><span class="text-muted">${(fc.period&&fc.period.start)||''} → ${(fc.period&&fc.period.end)||''}</span>`;
   document.getElementById('oc-collections').innerHTML = (d.collections||[]).map(x => `<div class="small border rounded p-2 mb-1">${x.receipt_number} · ${x.collection_status} · vence ${x.due_date||'—'} · $${x.total_amount}</div>`).join('') || '<p class="text-muted small">Sin cobranza abierta</p>';
-  const pluginHtml = (d.plugin_tabs||[]).map(t => `<div class="alert alert-light border small"><strong>${t.title||t.hook||'Plugin'}</strong><div>${t.html||''}</div></div>`).join('');
-  document.getElementById('oc-plugin-tabs').innerHTML = pluginHtml;
+  const ocNav = document.querySelector('#oc-client .offcanvas-body > .nav-tabs');
+  const ocPanes = document.querySelector('#oc-client .offcanvas-body > .tab-content');
+  if (typeof erpPluginTabs === 'function') {
+    erpPluginTabs(ocNav, ocPanes, d.plugin_tabs || [], 'oc-client-plg');
+  }
+  const firstTab = ocNav && ocNav.querySelector('.nav-link');
+  if (firstTab && window.bootstrap && bootstrap.Tab) {
+    bootstrap.Tab.getOrCreateInstance(firstTab).show();
+  }
 }
 
 function renderFollowups(list){

@@ -26,7 +26,7 @@
 
 **Corrección de coherencia A-5:** `sys_plugins.config` desaparece. La única fuente de verdad de la configuración es `sys_plugin_settings` (clave/valor), que es la que leen `getConfig()`/`setConfig()`.
 
-**Pendientes que siguen fuera de alcance:** caché del listado de plugins (parte de A-6), `version_compare()` de `min_erp_version` (el ERP no publica una constante de versión), subida ZIP, mecanismo de tabs en offcanvas y hooks reservados (anexo B). No implementar los plugins 001–006.
+**Pendientes que siguen fuera de alcance de PLUGIN-000:** caché del listado de plugins (parte de A-6), `version_compare()` de `min_erp_version`, subida ZIP. Tabs/offcanvas y `dashboard.widgets` están en **PLUGIN-000b** (`agentic/plugin_000b_tabs_dashboard.md`). No implementar los plugins 001–006 aquí.
 
 ## 0b. Correcciones v1.2 (obligatorias al codificar)
 
@@ -44,7 +44,7 @@ Estas reglas pisan cualquier bloque anterior de este archivo que las contradiga.
 5. **SQL (V12-5).** Solo identificadores `[A-Za-z0-9_]`. El `DROP` y el `RENAME` de vuelta exigen el patrón `_bak_{prefijo}…_{YYYYmmdd}_{His}`. `backup_file` debe ser `plugins/backups/{slug}_{stamp}.sql` y su `realpath` debe quedar bajo `WRITEPATH/plugins/backups/`. Si `RENAME TABLE` lanza, se elimina la fila recién insertada y el `.sql`: la sentencia es atómica, así que no hay tablas a medio renombrar.
 6. **Bus de hooks (V12-6).** `doAction`, `doActionCollect` y `applyFilter` envuelven cada callback en `try/catch` + `log_message('error')`. Un filtro que falla deja el valor anterior. No hay caché del listado.
 7. **Assets y gitignore (V12-7).** `renderAssets()` sigue leyendo `FCPATH.'plugins/{slug}/'`. En web `FCPATH` es `public_html/`. Ignorar `public_html/plugins/*` y `writable/plugins/backups/*` (conservar `index.html`).
-8. **Footer (V12-8).** El `doAction('layout.footer')` va después de `pageFooterScripts` y `scripts`, antes de `</html>`. Los widgets de ese hook **no hacen POST al pintar la página** (DOCUMENTACION_TECNICA.md §2.D): lecturas GET AJAX; mutaciones POST con renovación CSRF. Las vistas de plugin envuelven el HTML en `<main class="content">` (§14).
+8. **Footer (V12-8).** El `doAction('layout.footer')` va después de `pageFooterScripts` y `scripts`, antes de `</html>`. Los widgets de ese hook **no hacen POST al pintar la página** (DOCUMENTACION_TECNICA.md §2.D): lecturas GET AJAX; mutaciones POST con renovación CSRF. Las vistas de plugin envuelven el HTML en `<main class="content">` (§14). **PLUGIN-000b:** tabs de offcanvas y el inicio `/nat` usan `PluginSlotCollector` + `dashboard.widgets`; no inyectar el dashboard por DOM desde `layout.footer`.
 9. **Market en el sidebar (V12-9).** Ítem «Plugins» visible con `admin.manage-plugins`.
 10. **CLI (V12-10).** `plugin:doctor` y `plugin:action {install|activate|deactivate|uninstall|restore|purge|update}`. `purge` y la desinstalación destructiva exigen el argumento `ELIMINAR` donde corresponda. `uninstall` sigue exigiendo status `inactive`.
 11. **Sin ZIP y sin versión de ERP (V12-11).**

@@ -128,6 +128,7 @@ class PluginHookRegistry
             'sales.collections.forecast',
             'sales.document.html',
             'accounting.ledger.posted',
+            'dashboard.widgets',
         ];
     }
 }

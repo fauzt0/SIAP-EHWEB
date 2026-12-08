@@ -125,11 +125,15 @@ document.addEventListener('click', async e=>{
     const q = j.response.quote;
     const pdf = j.response.pdf || ('<?= site_url('nat/sales/documents/quote') ?>/'+q.id);
     const html = j.response.pdf_html || (pdf+'/html');
-    document.getElementById('oc-quote-body').innerHTML = `<p class="fw-bold">${q.quote_number} · ${q.status}</p>`
+    const quoteCore = `<p class="fw-bold">${q.quote_number} · ${q.status}</p>`
       + (q.items||[]).map(i=>`<div class="small">${i.item_name} · ${i.billing_cycle} · $${i.unit_price} x ${i.quantity}</div>`).join('')
       + `<p class="mt-2">Total $${Number(q.total_amount).toFixed(2)}</p>`
-      + `<div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" target="_blank" href="${html}">Vista previa</a><a class="btn btn-sm btn-outline-danger" target="_blank" href="${pdf}">PDF</a><a class="btn btn-sm btn-outline-dark" target="_blank" href="${pdf}?action=download">Descargar</a></div>`
-      + (j.response.plugin_tabs||[]).map(t=>`<div class="alert alert-light mt-2">${t.title||''}${t.html||''}</div>`).join('');
+      + `<div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" target="_blank" href="${html}">Vista previa</a><a class="btn btn-sm btn-outline-danger" target="_blank" href="${pdf}">PDF</a><a class="btn btn-sm btn-outline-dark" target="_blank" href="${pdf}?action=download">Descargar</a></div>`;
+    if (typeof erpOffcanvasWithPluginTabs === 'function') {
+      erpOffcanvasWithPluginTabs(document.getElementById('oc-quote-body'), quoteCore, j.response.plugin_tabs||[], 'oc-quote-plg');
+    } else {
+      document.getElementById('oc-quote-body').innerHTML = quoteCore;
+    }
     bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('oc-quote')).show();
   }
   if(edit){

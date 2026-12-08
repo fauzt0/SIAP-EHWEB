@@ -404,6 +404,14 @@ Toda vista de módulo debe extender un layout maestro y definir las secciones (`
 <?php $this->endSection(); ?>
 ```
 
+### C. Slots de plugins (PLUGIN-000b)
+
+Los plugins no duplican el offcanvas ni el dashboard. El ERP recolecta slots con `PluginSlotCollector` (`agentic/plugin_000b_tabs_dashboard.md`):
+
+- Offcanvas CRM / pedidos / cotizaciones: pestañas extra (`crm.client.show.tabs`, `sales.order.show.tabs`, `sales.quote.show.tabs`) vía `erpPluginTabs()` en `tools.js`.
+- Inicio `/nat`: widgets `dashboard.widgets` dentro de `<main class="content">`.
+- El `title` se escapa; el `html` lo aporta un plugin instalado por un administrador. Iconos FontAwesome (`fa-…`, §12). Lecturas GET; mutaciones POST con CSRF (§2.D).
+
 ---
 
 <a name="15-flujo-de-datos-del-controlador-a-la-vista-viewdata-y-outputdata"></a>
