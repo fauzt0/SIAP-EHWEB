@@ -1,24 +1,33 @@
 <?php $this->extend($layout); ?>
 
 <?php $this->section('title'); ?>
-<?= esc($pageTitle ?? 'Plugins') ?>
+<?= esc($headTitle ?? $pageTitle ?? 'Plugins') ?>
 <?php $this->endSection(); ?>
 
-<?php $this->section('main'); ?>
 <?php
 $installed = $installed ?? [];
 $available = $available ?? [];
 $backups   = $backups ?? [];
 $settings  = $settings ?? null;
 ?>
-<div class="container-fluid p-0">
-    <div class="row mb-3">
-        <div class="col-12">
-            <?= $breadcrumb ?? '' ?>
-            <h1 class="h3 mb-1"><i class="fas fa-plug me-2"></i><?= esc($pageTitle ?? 'Plugins') ?></h1>
-            <p class="text-muted mb-0">Instala, activa y retira plugins sin modificar el ERP. Desinstalar archiva los datos; purgar los elimina.</p>
+
+<?php $this->section('main'); ?>
+<input type="hidden" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" id="csrf_token">
+
+<main class="content">
+    <div class="container-fluid p-0">
+
+        <div class="row mb-2 mb-xl-3">
+            <div class="col-12 col-lg">
+                <h1 class="h3 mb-2">
+                    <i class="fas fa-fw fa-plug me-2 text-primary"></i><?= esc($pageTitle ?? 'Plugins') ?>
+                </h1>
+                <p class="text-muted mb-0 pe-lg-4">Instala, activa y retira plugins sin modificar el ERP. Desinstalar archiva los datos; purgar los elimina.</p>
+            </div>
+            <div class="col-12 col-lg-auto text-lg-end mt-2 mt-lg-0">
+                <nav aria-label="breadcrumb" class="mb-0"><?= $breadcrumb ?? '' ?></nav>
+            </div>
         </div>
-    </div>
 
     <?php if (is_array($settings)): ?>
         <?php
@@ -84,9 +93,9 @@ $settings  = $settings ?? null;
         </div>
     <?php endif; ?>
 
-    <div class="row">
-        <div class="col-lg-8">
-            <h2 class="h5">Instalados</h2>
+    <div class="row g-4 pb-4">
+        <div class="col-lg-8 col-xl-8">
+            <h2 class="h5 mb-3">Instalados</h2>
             <?php if ($installed === []): ?>
                 <div class="card mb-3"><div class="card-body text-muted">No hay plugins instalados.</div></div>
             <?php endif; ?>
@@ -96,39 +105,45 @@ $settings  = $settings ?? null;
                 $icon   = preg_match('/^fa-[a-z0-9-]+$/', $icon) === 1 ? $icon : 'fa-plug';
                 $active = ($plugin['status'] ?? '') === 'active';
                 ?>
-                <div class="card mb-3">
-                    <div class="card-body d-flex flex-wrap justify-content-between gap-3">
-                        <div>
-                            <h3 class="h5 mb-1"><i class="fas <?= esc($icon, 'attr') ?> me-2"></i><?= esc($plugin['name'] ?? '') ?>
-                                <small class="text-muted">v<?= esc($plugin['version'] ?? '') ?></small>
-                            </h3>
-                            <p class="mb-1 text-muted"><?= esc($plugin['description'] ?? '') ?></p>
-                            <span class="badge <?= $active ? 'bg-success' : 'bg-secondary' ?>"><?= $active ? 'Activo' : esc((string) ($plugin['status'] ?? 'inactive')) ?></span>
-                        </div>
-                        <div class="d-flex flex-wrap align-items-start gap-2">
-                            <a class="btn btn-outline-secondary btn-sm" href="<?= esc(route_to('admin.plugins.settings', $plugin['slug']), 'attr') ?>">
-                                <i class="fas fa-cog"></i>
-                            </a>
-                            <button type="button" class="btn btn-outline-primary btn-sm js-plugin-post"
-                                    data-url="<?= esc(route_to('admin.plugins.update'), 'attr') ?>"
-                                    data-slug="<?= esc($plugin['slug'], 'attr') ?>">Actualizar</button>
-                            <?php if ($active): ?>
-                                <button type="button" class="btn btn-outline-warning btn-sm js-plugin-post"
-                                        data-url="<?= esc(route_to('admin.plugins.deactivate'), 'attr') ?>"
-                                        data-slug="<?= esc($plugin['slug'], 'attr') ?>">Desactivar</button>
-                            <?php else: ?>
-                                <button type="button" class="btn btn-outline-success btn-sm js-plugin-post"
-                                        data-url="<?= esc(route_to('admin.plugins.activate'), 'attr') ?>"
-                                        data-slug="<?= esc($plugin['slug'], 'attr') ?>">Activar</button>
-                                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalUninstall"
-                                        data-slug="<?= esc($plugin['slug'], 'attr') ?>" data-name="<?= esc($plugin['name'] ?? '', 'attr') ?>">Desinstalar</button>
-                            <?php endif; ?>
+                <div class="card mb-3 shadow-sm">
+                    <div class="card-body">
+                        <div class="row g-3 align-items-start">
+                            <div class="col-12 col-md min-w-0">
+                                <h3 class="h5 mb-2">
+                                    <i class="fas fa-fw <?= esc($icon, 'attr') ?> me-2 text-muted"></i>
+                                    <?= esc($plugin['name'] ?? '') ?>
+                                    <small class="text-muted">v<?= esc($plugin['version'] ?? '') ?></small>
+                                </h3>
+                                <p class="mb-2 text-muted text-break"><?= esc($plugin['description'] ?? '') ?></p>
+                                <span class="badge <?= $active ? 'bg-success' : 'bg-secondary' ?>"><?= $active ? 'Activo' : esc((string) ($plugin['status'] ?? 'inactive')) ?></span>
+                            </div>
+                            <div class="col-12 col-md-auto">
+                                <div class="d-flex flex-wrap gap-2 justify-content-md-end pt-md-1">
+                                    <a class="btn btn-outline-secondary btn-sm" href="<?= esc(route_to('admin.plugins.settings', $plugin['slug']), 'attr') ?>" title="Ajustes">
+                                        <i class="fas fa-fw fa-cog"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-outline-primary btn-sm js-plugin-post"
+                                            data-url="<?= esc(route_to('admin.plugins.update'), 'attr') ?>"
+                                            data-slug="<?= esc($plugin['slug'], 'attr') ?>">Actualizar</button>
+                                    <?php if ($active): ?>
+                                        <button type="button" class="btn btn-outline-warning btn-sm js-plugin-post"
+                                                data-url="<?= esc(route_to('admin.plugins.deactivate'), 'attr') ?>"
+                                                data-slug="<?= esc($plugin['slug'], 'attr') ?>">Desactivar</button>
+                                    <?php else: ?>
+                                        <button type="button" class="btn btn-outline-success btn-sm js-plugin-post"
+                                                data-url="<?= esc(route_to('admin.plugins.activate'), 'attr') ?>"
+                                                data-slug="<?= esc($plugin['slug'], 'attr') ?>">Activar</button>
+                                        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalUninstall"
+                                                data-slug="<?= esc($plugin['slug'], 'attr') ?>" data-name="<?= esc($plugin['name'] ?? '', 'attr') ?>">Desinstalar</button>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
             <?php endforeach; ?>
 
-            <h2 class="h5 mt-4">Disponibles en disco</h2>
+            <h2 class="h5 mt-2 mb-3">Disponibles en disco</h2>
             <?php if ($available === []): ?>
                 <div class="card mb-3"><div class="card-body text-muted">No hay plugins pendientes de instalar.</div></div>
             <?php endif; ?>
@@ -137,67 +152,97 @@ $settings  = $settings ?? null;
                 $icon = (string) ($plugin['icon'] ?? 'fa-plug');
                 $icon = preg_match('/^fa-[a-z0-9-]+$/', $icon) === 1 ? $icon : 'fa-plug';
                 ?>
-                <div class="card mb-3">
-                    <div class="card-body d-flex flex-wrap justify-content-between gap-3">
-                        <div>
-                            <h3 class="h5 mb-1"><i class="fas <?= esc($icon, 'attr') ?> me-2"></i><?= esc($plugin['name'] ?? '') ?>
-                                <small class="text-muted">v<?= esc((string) ($plugin['version'] ?? '')) ?></small>
-                            </h3>
-                            <p class="mb-1 text-muted"><?= esc($plugin['description'] ?? '') ?></p>
-                            <?php if (! empty($plugin['error'])): ?>
-                                <span class="badge bg-warning text-dark"><?= esc($plugin['error']) ?></span>
-                            <?php elseif (($plugin['source'] ?? '') === 'remote'): ?>
-                                <span class="badge bg-info">Catálogo remoto. Copia los archivos antes de instalar.</span>
-                            <?php else: ?>
-                                <span class="badge bg-light text-dark">No instalado</span>
+                <div class="card mb-3 shadow-sm">
+                    <div class="card-body">
+                        <div class="row g-3 align-items-start">
+                            <div class="col-12 col-md min-w-0">
+                                <h3 class="h5 mb-2">
+                                    <i class="fas fa-fw <?= esc($icon, 'attr') ?> me-2 text-muted"></i>
+                                    <?= esc($plugin['name'] ?? '') ?>
+                                    <small class="text-muted">v<?= esc((string) ($plugin['version'] ?? '')) ?></small>
+                                </h3>
+                                <p class="mb-2 text-muted text-break"><?= esc($plugin['description'] ?? '') ?></p>
+                                <?php if (! empty($plugin['error'])): ?>
+                                    <span class="badge bg-warning text-dark"><?= esc($plugin['error']) ?></span>
+                                <?php elseif (($plugin['source'] ?? '') === 'remote'): ?>
+                                    <span class="badge bg-info text-start">Catálogo remoto. Copia los archivos antes de instalar.</span>
+                                <?php else: ?>
+                                    <span class="badge bg-light text-dark">No instalado</span>
+                                <?php endif; ?>
+                            </div>
+                            <?php if (! empty($plugin['installable'])): ?>
+                                <div class="col-12 col-md-auto">
+                                    <div class="d-flex justify-content-md-end pt-md-1">
+                                        <button type="button" class="btn btn-primary btn-sm js-plugin-post"
+                                                data-url="<?= esc(route_to('admin.plugins.install'), 'attr') ?>"
+                                                data-slug="<?= esc($plugin['slug'] ?? '', 'attr') ?>">
+                                            <i class="fas fa-fw fa-plus me-1"></i> Instalar
+                                        </button>
+                                    </div>
+                                </div>
                             <?php endif; ?>
                         </div>
-                        <?php if (! empty($plugin['installable'])): ?>
-                            <button type="button" class="btn btn-primary btn-sm js-plugin-post"
-                                    data-url="<?= esc(route_to('admin.plugins.install'), 'attr') ?>"
-                                    data-slug="<?= esc($plugin['slug'] ?? '', 'attr') ?>">
-                                <i class="fas fa-plus me-1"></i> Instalar
-                            </button>
-                        <?php endif; ?>
                     </div>
                 </div>
             <?php endforeach; ?>
         </div>
 
-        <div class="col-lg-4">
-            <h2 class="h5">Respaldos</h2>
+        <div class="col-lg-4 col-xl-4">
+            <h2 class="h5 mb-3">Respaldos</h2>
             <?php if ($backups === []): ?>
-                <div class="card"><div class="card-body text-muted">No hay respaldos recuperables.</div></div>
+                <div class="card shadow-sm"><div class="card-body text-muted">No hay respaldos recuperables.</div></div>
             <?php endif; ?>
             <?php foreach ($backups as $backup): ?>
-                <div class="card mb-3">
+                <div class="card mb-3 shadow-sm">
                     <div class="card-body">
-                        <h3 class="h6 mb-1"><?= esc($backup['plugin_name'] ?? '') ?></h3>
-                        <p class="small text-muted mb-2">
+                        <h3 class="h6 mb-2 text-break"><?= esc($backup['plugin_name'] ?? '') ?></h3>
+                        <p class="small text-muted mb-3">
                             <?= esc($backup['uninstalled_at'] ?? '') ?>
                             <?php if (! empty($backup['restored_at'])): ?>
                                 · restaurado
                             <?php endif; ?>
                         </p>
                         <?php if (empty($backup['restored_at'])): ?>
-                            <button type="button" class="btn btn-outline-primary btn-sm js-plugin-post"
-                                    data-url="<?= esc(route_to('admin.plugins.restore'), 'attr') ?>"
-                                    data-backup="<?= (int) $backup['id'] ?>">Restaurar</button>
-                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalPurge"
-                                    data-backup="<?= (int) $backup['id'] ?>" data-name="<?= esc($backup['plugin_name'] ?? '', 'attr') ?>">Purgar</button>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalRestore"
+                                        data-backup="<?= (int) $backup['id'] ?>" data-name="<?= esc($backup['plugin_name'] ?? '', 'attr') ?>">Restaurar</button>
+                                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalPurge"
+                                        data-backup="<?= (int) $backup['id'] ?>" data-name="<?= esc($backup['plugin_name'] ?? '', 'attr') ?>">Purgar</button>
+                            </div>
                         <?php endif; ?>
                     </div>
                 </div>
             <?php endforeach; ?>
         </div>
     </div>
-</div>
 
-<div class="modal fade" id="modalUninstall" tabindex="-1" aria-hidden="true">
+    </div>
+</main>
+
+<div class="modal fade" id="modalRestore" tabindex="-1" aria-labelledby="modalRestoreTitle" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Desinstalar plugin</h5>
+                <h5 class="modal-title" id="modalRestoreTitle">Restaurar plugin</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Se restaurarán las tablas archivadas de <strong id="restore-name"></strong>. El plugin quedará instalado e inactivo.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="restore-go"
+                        data-url="<?= esc(route_to('admin.plugins.restore'), 'attr') ?>">Restaurar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalUninstall" tabindex="-1" aria-labelledby="modalUninstallTitle" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalUninstallTitle">Desinstalar plugin</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
@@ -216,11 +261,11 @@ $settings  = $settings ?? null;
     </div>
 </div>
 
-<div class="modal fade" id="modalPurge" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalPurge" tabindex="-1" aria-labelledby="modalPurgeTitle" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Purgar datos</h5>
+                <h5 class="modal-title" id="modalPurgeTitle">Purgar datos</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
@@ -248,6 +293,42 @@ $settings  = $settings ?? null;
         return document.getElementById('csrf_token');
     }
 
+    function applyCsrf(response, data) {
+        const el = tokenEl();
+        if (!el) {
+            return;
+        }
+        const next = response.headers.get(headerName);
+        if (next) {
+            el.value = next;
+        }
+        if (data && data.csrf) {
+            el.value = data.csrf;
+        }
+        document.querySelectorAll('input[id="csrf_token"]').forEach(function (node) {
+            node.value = el.value;
+        });
+    }
+
+    function offerRestore(backupId, message) {
+        const modalEl = document.getElementById('modalRestore');
+        if (!modalEl || typeof bootstrap === 'undefined') {
+            if (typeof notifyShow === 'function') {
+                notifyShow(message || 'Hay un respaldo pendiente. Restaura esos datos.', 'warning');
+            }
+            return;
+        }
+        modalEl.dataset.backup = String(backupId);
+        const name = document.getElementById('restore-name');
+        if (name && !name.textContent) {
+            name.textContent = 'este plugin';
+        }
+        if (typeof notifyShow === 'function') {
+            notifyShow(message || 'Hay un respaldo pendiente.', 'warning');
+        }
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
     function pluginPost(url, fields) {
         const el = tokenEl();
         const body = new URLSearchParams(fields);
@@ -259,13 +340,11 @@ $settings  = $settings ?? null;
             headers[headerName] = el.value;
         }
         return fetch(url, { method: 'POST', headers: headers, body: body }).then(async function (response) {
-            const next = response.headers.get(headerName);
-            if (next && el) {
-                el.value = next;
-            }
             const data = await response.json().catch(function () { return {}; });
-            if (data.csrf && el) {
-                el.value = data.csrf;
+            applyCsrf(response, data);
+            if (data.backup_id) {
+                offerRestore(data.backup_id, data.message);
+                return;
             }
             if (!response.ok || data.success === false) {
                 if (typeof notifyShow === 'function') {
@@ -296,6 +375,28 @@ $settings  = $settings ?? null;
             pluginPost(button.dataset.url, fields);
         });
     });
+
+    const restoreModal = document.getElementById('modalRestore');
+    const restoreGo = document.getElementById('restore-go');
+    if (restoreModal) {
+        restoreModal.addEventListener('show.bs.modal', function (event) {
+            const trigger = event.relatedTarget;
+            if (trigger && trigger.dataset.backup) {
+                restoreModal.dataset.backup = trigger.dataset.backup;
+            }
+            const name = document.getElementById('restore-name');
+            if (name && trigger && trigger.dataset.name) {
+                name.textContent = trigger.dataset.name;
+            }
+        });
+    }
+    if (restoreGo && restoreModal) {
+        restoreGo.addEventListener('click', function () {
+            pluginPost(restoreGo.dataset.url, {
+                backup_id: restoreModal.dataset.backup || ''
+            });
+        });
+    }
 
     const uninstallModal = document.getElementById('modalUninstall');
     if (uninstallModal) {

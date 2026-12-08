@@ -154,7 +154,7 @@ Hook usado: `PluginHookRegistry::addAction('quotation.show.actions', [self::clas
 | §9 | `DocumentModel::createWithSigners()` con transacción en modelo |
 | §12 | FontAwesome: `fa-signature`, `fa-file-signature`, `fa-check-double`, `fa-envelope` |
 | §13 | Breadcrumbs en vistas internas |
-| §14 | Vistas internas extienden `$layout`. Vistas públicas de firma usan layout simplificado propio |
+| §14 | Vistas internas extienden `$layout` con `<main class="content">`. Vistas públicas de firma usan layout simplificado propio |
 | §15 | `jsonWithCsrf()` en todos los POST internos |
 | §17 | `notifyShow()` para feedback. Nunca `alert()` |
 | §18 | PDFs firmados en `WRITEPATH/uploads/plugins/digital-signature/` (privados) |

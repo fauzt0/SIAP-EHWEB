@@ -68,14 +68,27 @@ $second($routes);
 ni_ok(function_exists('notas_internas_declare_routes'), 'la función no se redeclaró en el segundo require');
 
 $index = null;
+$listGet = null;
 foreach ($routes->gets as $route) {
-    if ($route[2]['as'] ?? '' === 'notasinternas.index') {
+    if (($route[2]['as'] ?? '') === 'notasinternas.index') {
         $index = $route;
+    }
+    if (($route[2]['as'] ?? '') === 'notasinternas.list_ajax') {
+        $listGet = $route;
     }
 }
 ni_ok($index !== null && rtrim((string) $index[0], '/') === 'nat/plugins/notas-internas', 'GET índice en nat/plugins/notas-internas');
 ni_ok(($index[2]['filter'] ?? '') === 'permission:notasinternas.access', 'el índice exige el permiso del plugin');
-ni_ok(count($routes->posts) === 6, 'list, save y delete siguen declarados si el archivo se carga dos veces');
+ni_ok($listGet !== null, 'GET list_ajax (no consume CSRF al pintar layout.footer)');
+ni_ok(count($routes->posts) === 6, 'POST list, save y delete siguen declarados si el archivo se carga dos veces');
+
+$notesView = (string) file_get_contents(dirname(__DIR__) . '/plugins/NotasInternas/Views/notes_index.php');
+ni_ok(str_contains($notesView, '<main class="content">'), 'índice: wrapper main.content (§14)');
+ni_ok(str_contains($notesView, "method: 'GET'"), 'índice: listado por GET AJAX (§2.D)');
+
+$quick = (string) file_get_contents(dirname(__DIR__) . '/plugins/NotasInternas/Views/quick_access.php');
+ni_ok(str_contains($quick, "method: 'GET'"), 'acceso rápido: listado por GET AJAX (§2.D)');
+ni_ok(! preg_match("/load\\(\\) \\{\\s*post\\(listUrl/", $quick), 'acceso rápido: load() no hace POST al arrancar');
 
 $plugin = file_get_contents(dirname(__DIR__) . '/plugins/NotasInternas/NotasInternasPlugin.php');
 ni_ok(is_string($plugin) && str_contains($plugin, 'is_callable($callback)'), 'loadRoutes no llama un require que ya devolvió true');
@@ -88,6 +101,7 @@ $manifest = json_decode((string) file_get_contents(dirname(__DIR__) . '/plugins/
 $description = is_array($manifest) ? trim((string) ($manifest['description'] ?? '')) : '';
 ni_ok(mb_strlen($description) >= 40 && str_contains($description, '/nat/'), 'Notas internas describe el fijado en el inicio');
 ni_ok(is_string($plugin) && str_contains($plugin, 'layout.footer'), 'el acceso rápido entra por layout.footer');
+ni_ok(is_string($plugin) && str_contains($plugin, 'dashboard.widgets'), 'notas fijadas usan dashboard.widgets (PLUGIN-000b)');
 ni_ok(is_file(dirname(__DIR__) . '/plugins/NotasInternas/Views/quick_access.php'), 'existe la vista del listado rápido');
 
 if ($failed > 0) {

@@ -29,11 +29,22 @@ abstract class PluginBaseController extends BaseController
     }
 
     /**
-     * §1 — oculta el endpoint si no es un POST AJAX.
+     * §1 — oculta el endpoint si no es AJAX (lecturas GET incluidas).
+     */
+    protected function assertAjax(): void
+    {
+        if (! $this->request->isAJAX()) {
+            throw PageNotFoundException::forPageNotFound('Endpoint exclusivo para peticiones AJAX.');
+        }
+    }
+
+    /**
+     * §1 — oculta el endpoint si no es un POST AJAX (mutaciones).
      */
     protected function assertAjaxPost(): void
     {
-        if (! $this->request->isAJAX() || ! $this->request->is('post')) {
+        $this->assertAjax();
+        if (! $this->request->is('post')) {
             throw PageNotFoundException::forPageNotFound('Endpoint exclusivo para peticiones AJAX.');
         }
     }

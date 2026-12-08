@@ -208,7 +208,7 @@ status            ENUM('sent','failed','opened') DEFAULT 'sent'
 | §11 | `<input type="date">` para `valid_until`. `d/m/Y` en DataTable. ISO en DB |
 | §12 | FontAwesome: `fa-file-invoice`, `fa-check`, `fa-times`, `fa-paper-plane`, `fa-sync` |
 | §13 | Breadcrumbs en todas las vistas de página completa |
-| §14 | Vistas extienden `$layout` con secciones `title`, `main`, `scripts` |
+| §14 | Vistas extienden `$layout` con secciones `title`, `main`, `scripts` y `<main class="content">` |
 | §15 | `renderLayout()` para GET. `setOutputSuccess()`/`setOutputError()` + `jsonWithCsrf()` para POST |
 | §17 | `notifyShow()` para todo feedback AJAX. Nunca `alert()` |
 | §18 | No aplica (sin uploads en este plugin) |

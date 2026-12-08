@@ -182,86 +182,6 @@ $header   = $niHeader ?? 'X-CSRF-TOKEN';
         });
     }
 
-    function onHome() {
-        const here = String(location.pathname || '').replace(/\/+$/, '') || '/';
-        const home = String(homePath || '').replace(/\/+$/, '') || '/';
-        return here === home;
-    }
-
-    function renderDash() {
-        if (!onHome()) {
-            return;
-        }
-        const host = document.querySelector('main.content .container-fluid');
-        if (!host) {
-            return;
-        }
-        let board = document.getElementById('ni-dash');
-        const pinned = notes.filter(function (note) { return !!note.is_pinned; });
-        if (pinned.length === 0) {
-            if (board) {
-                board.remove();
-            }
-            return;
-        }
-        if (!board) {
-            board = document.createElement('section');
-            board.id = 'ni-dash';
-            board.className = 'mb-4';
-            host.prepend(board);
-        }
-        board.innerHTML = '';
-        const head = document.createElement('div');
-        head.className = 'd-flex justify-content-between align-items-center mb-3';
-        const title = document.createElement('h2');
-        title.className = 'h4 mb-0';
-        title.textContent = 'Notas fijadas';
-        const hint = document.createElement('span');
-        hint.className = 'text-muted small';
-        hint.textContent = 'Quedan en el inicio mientras estén fijadas.';
-        head.appendChild(title);
-        head.appendChild(hint);
-
-        const grid = document.createElement('div');
-        grid.className = 'ni-grid';
-        pinned.forEach(function (note) {
-            const card = document.createElement('article');
-            card.className = 'card ni-card';
-            card.style.background = note.color || '#fff9c4';
-            const body = document.createElement('div');
-            body.className = 'card-body';
-            const row = document.createElement('div');
-            row.className = 'd-flex justify-content-between align-items-start gap-2';
-            const h = document.createElement('h3');
-            h.className = 'h6 mb-2';
-            h.textContent = note.title || 'Sin título';
-            const pin = document.createElement('button');
-            pin.type = 'button';
-            pin.className = 'btn btn-sm btn-link p-0';
-            paintPin(pin, true);
-            pin.addEventListener('click', function (event) {
-                event.stopPropagation();
-                togglePin(note.id);
-            });
-            row.appendChild(h);
-            row.appendChild(pin);
-            const text = document.createElement('div');
-            text.className = 'ni-body small mb-2';
-            text.innerHTML = note.body || '';
-            const when = document.createElement('small');
-            when.className = 'text-muted';
-            when.textContent = note.updated_at || note.created_at || '';
-            body.appendChild(row);
-            body.appendChild(text);
-            body.appendChild(when);
-            card.appendChild(body);
-            card.addEventListener('click', function () { showNote(note.id); });
-            grid.appendChild(card);
-        });
-        board.appendChild(head);
-        board.appendChild(grid);
-    }
-
     function showNote(id) {
         const note = findNote(id);
         if (!note || !modalEl || !window.bootstrap) {
@@ -313,10 +233,15 @@ $header   = $niHeader ?? 'X-CSRF-TOKEN';
     }
 
     function load() {
-        post(listUrl, {}).then(function (data) {
+        fetch(listUrl, {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(function (response) {
+            return response.json().catch(function () { return {}; });
+        }).then(function (data) {
             notes = data.success && Array.isArray(data.response) ? data.response : [];
             renderMenu();
-            renderDash();
             if (openId && pinBtn) {
                 const current = findNote(openId);
                 if (current) {

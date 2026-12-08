@@ -22,8 +22,11 @@ if (! function_exists('notas_internas_declare_routes')) {
                 'as'     => 'notasinternas.index',
                 'filter' => $perm,
             ]);
-            $routes->post('list_ajax', 'NotesController::list_ajax', [
+            $routes->get('list_ajax', 'NotesController::list_ajax', [
                 'as'     => 'notasinternas.list_ajax',
+                'filter' => $perm,
+            ]);
+            $routes->post('list_ajax', 'NotesController::list_ajax', [
                 'filter' => $perm,
             ]);
             $routes->post('save', 'NotesController::save', [

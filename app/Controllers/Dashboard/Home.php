@@ -5,16 +5,15 @@
 
 namespace App\Controllers\Dashboard;
 use App\Controllers\BaseController;
-use CodeIgniter\HTTP\ResponseInterface;
 use App\Libraries\Breadcrumb;
-use CodeIgniter\RESTful\ResourceController;
+use App\Libraries\PluginSystem\PluginSlotCollector;
 
 class Home extends BaseController
 {
 
   //variables de la clase
-  protected $helpers = ['form', 'userdata', 'url'];         
-  protected $breadCrumb = []; //objeto global breadcrumb con las rutas por 
+  protected $helpers = ['form', 'userdata', 'url'];
+  protected Breadcrumb $breadcrumb; 
 
 
   //creamos el init controller de la clase padre BaseController para inicializar variables globales
@@ -74,10 +73,13 @@ class Home extends BaseController
     
     //se envian datos personalizados a la vista
     $this->viewData['response'] = [
-      'responseMessage' => 'Bienvenido al panel de control'            
+      'responseMessage' => 'Bienvenido al panel de control',
     ];
-    
-    //usamos el metodo renderLayout para renderizar la vista directamente
+    $this->viewData['pluginWidgets'] = PluginSlotCollector::widgets(auth()->user());
+    $this->viewData['breadcrumb'] = $this->breadcrumb->getBreadCrumbHtml([
+      'Inicio' => route_to('dashboard.index'),
+    ]);
+
     return $this->renderLayout('Layouts/user_loggedin_layout', 'Dashboards/home');
   }
 

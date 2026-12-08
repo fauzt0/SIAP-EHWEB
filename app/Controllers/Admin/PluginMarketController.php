@@ -156,11 +156,14 @@ class PluginMarketController extends PluginBaseController
         $breadcrumb = new Breadcrumb();
         $this->viewData['breadcrumb'] = $breadcrumb->getBreadCrumbHtml([
             'Inicio'        => route_to('dashboard.index'),
-            'Administrador' => route_to('admin.plugins.index'),
+            'Administrador' => '#',
             'Plugins'       => '',
         ]);
     }
 
+    /**
+     * @param array{success?: bool, message?: string, backup_id?: int} $result
+     */
     private function respond(array $result, string $logType, string $logMessage)
     {
         if (! empty($result['success'])) {
@@ -173,6 +176,15 @@ class PluginMarketController extends PluginBaseController
             $payload = $this->setOutputError((string) ($result['message'] ?? 'Operación no completada.'));
         }
 
-        return $this->jsonWithCsrf(is_array($payload) ? $payload : []);
+        if (! is_array($payload)) {
+            $payload = [];
+        }
+
+        // Spec §9: install con respaldo pendiente debe ofrecer restaurar (backup_id en JSON).
+        if (isset($result['backup_id'])) {
+            $payload['backup_id'] = (int) $result['backup_id'];
+        }
+
+        return $this->jsonWithCsrf($payload);
     }
 }

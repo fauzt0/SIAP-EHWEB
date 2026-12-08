@@ -43,7 +43,10 @@ class NotesController extends PluginBaseController
 
     public function list_ajax()
     {
-        $this->assertAjaxPost();
+        $this->assertAjax();
+        if (! $this->request->is('get') && ! $this->request->is('post')) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Endpoint exclusivo para peticiones AJAX.');
+        }
         $this->assertPermission(self::PERMISSION);
 
         try {

@@ -890,26 +890,49 @@ class PluginHookRegistry
 }
 ```
 
-### Catálogo de hooks — estado real de cableado (v1.1)
+### Catálogo de hooks — estado real de cableado (v1.2)
 
-Solo los hooks de la tabla **v1** se despachan en el ERP. Los de la tabla **reservado** están documentados pero **no tienen punto de dispatch**: registrarlos no produce ningún efecto (ver `AUDITORIA_PLUGIN_SYSTEM.md`, anexo B).
+**Fuente de verdad en código:** `PluginHookRegistry::wiredHooks()` y la salida de `php spark plugin:doctor`. Solo los hooks listados abajo tienen `doAction` / `doActionCollect` / `applyFilter` en el ERP. Los de la tabla **reservado** no tienen dispatch (ver `AUDITORIA_PLUGIN_SYSTEM.md`, anexo B).
 
-#### v1 — cableados y utilizables
+Detalle CRM/ventas/contabilidad: `agentic/004_crm_clients.md` y specs `plugin_001`–`006` (cada una indica qué hooks puede usar).
+
+#### Núcleo PLUGIN-000 (v1)
 
 | Hook | Tipo | Argumentos | Disparado en | Uso típico |
 |------|------|-----------|--------------|-----------|
-| `alert.detect` | Action (Collect) | `$user` | `AlertController::_detectAll()` | Plugin registra detectores de alertas |
-| `layout.footer` | Action | — | `user_loggedin_layout.php`, antes de `</body>` | JS global del plugin |
+| `alert.detect` | Action (Collect) | `$user` | `PluginManager::runAlertDetectors()` | Detectores §21 |
+| `layout.footer` | Action | — | `user_loggedin_layout.php` | JS/modales globales del plugin |
 
-Además del bus de eventos, el contrato v1 expone tres APIs directas (no son hooks): `getSidebarItems(User)` para el sidebar, `loadRoutes($routes)` para las rutas y `renderAssets()` para los assets declarados en el manifiesto.
+#### Extensiones ERP (v1.2 — cableadas tras CRM/ventas/contabilidad)
 
-#### Reservado — documentado, sin dispatch (no usar en las specs 001–006)
+| Hook | Tipo | Disparado en (resumen) |
+|------|------|-------------------------|
+| `crm.client.show.tabs` | Action (Collect) | `ClientCommerceBridge` → offcanvas CRM |
+| `crm.followup.created` | Action | `CrmFollowupModel` |
+| `sales.order.show.tabs` | Action (Collect) | `ClientCommerceBridge` → pedidos |
+| `sales.quote.show.tabs` | Action (Collect) | `ClientCommerceBridge` → cotizaciones |
+| `sales.order.created` | Action | `SalesOrderModel` |
+| `sales.order.item.prepare` | Filter | `SalesOrderModel` |
+| `sales.order.receipts.issued` | Action | `SalesReceiptScheduler` |
+| `sales.receipt.issued` | Action | `SalesReceiptModel` |
+| `sales.receipt.paid` | Action | `BillingPaymentModel` |
+| `sales.customer_po.created` | Action | `SalesCustomerPoModel` |
+| `sales.order.documents` | Action | `Sales\OrderController` |
+| `sales.collections.forecast` | Action | `CRM\ClientController`, `Sales\BillingController` |
+| `sales.document.html` | Filter | `SalesDocumentService` |
+| `accounting.ledger.posted` | Action | `AccountingPostingService` |
+| `dashboard.widgets` | Action (Collect) | `Dashboard\Home` → `PluginSlotCollector::widgets()` |
+
+Puente de tabs: `ClientCommerceBridge` + `PluginSlotCollector` (contrato en `plugin_000b_tabs_dashboard.md`). La UI usa `erpPluginTabs` / pestañas Bootstrap, no alertas sueltas.
+
+Además del bus, el contrato expone APIs directas (no son hooks): `getSidebarItems(User)`, `loadRoutes($routes)`, `renderAssets()`.
+
+#### Reservado — documentado, sin dispatch (no registrar en manifiesto)
 
 | Hook | Tipo | Destino previsto | Trabajo necesario antes de usarlo |
 |------|------|------------------|-----------------------------------|
 | `sidebar.render` | Action | `loggedin_sidebar.php` | Duplicado de `getSidebarItems()`: decidir uno de los dos mecanismos |
 | `layout.head` | Action | `<head>` del layout | Hoy `renderAssets()` cubre el caso |
-| `dashboard.widgets` | Action (Collect) | Vista de dashboard | Añadir el punto de dispatch en la vista |
 | `catalog.product.show.tabs` | Action (Collect) | Ficha de producto | `CatalogProductController` no tiene `show()`: definir el mecanismo real |
 | `supplier.show.tabs` | Action (Collect) | Offcanvas de proveedor | `SupplierController::show()` devuelve JSON; los tabs viven en `suppliers_index.php` |
 | `worker.show.tabs` | Action (Collect) | Ficha de trabajador | `HR\WorkerController` solo tiene `show_ajax()` |
@@ -917,7 +940,7 @@ Además del bus de eventos, el contrato v1 expone tres APIs directas (no son hoo
 | `user.can` | Filter | Autorización | No existe el `applyFilter()` correspondiente |
 | `routes.after_load` | Action | `Routes.php` | Alternativa redundante a `loadRoutes()` |
 
-> Los manifiestos deben declarar en `hooks` únicamente hooks v1. `php spark plugin:doctor` reporta como advertencia cualquier hook reservado.
+> Los manifiestos solo deben declarar hooks de las tablas **Núcleo** y **Extensiones ERP** anteriores. `php spark plugin:doctor` advierte hooks fuera de `wiredHooks()`.
 
 ---
 
@@ -1617,7 +1640,7 @@ class PluginTestCase extends \CodeIgniter\Test\CIUnitTestCase
 | § | Cómo el Plugin System lo garantiza |
 |---|-----------------------------------|
 | §1 | Los controladores de plugin extienden `App\Controllers\PluginSystem\PluginBaseController`, que aporta `assertAjaxPost()`, `jsonWithCsrf()`, `assertPermission()` y `$activityLogModel`. El `BaseController` del ERP **no** tiene esos helpers (hoy viven duplicados en las bases por módulo) |
-| §2 | Los layouts del ERP ya tienen CSRF. Las vistas de plugins extienden el mismo `$layout` que incluye el token |
+| §2 | Los layouts del ERP ya tienen `#csrf_token`. Las vistas de plugins **no duplican** ese input. `layout.footer` no dispara POST al cargar: lecturas GET AJAX; mutaciones POST con header CSRF. Ver DOCUMENTACION_TECNICA.md §2.D |
 | §3 | Rutas de plugins con alias `'as' => 'plugin.slug.accion'`. Nunca `site_url()` en vistas de plugins |
 | §4 | El sidebar de plugins se renderiza con `PluginManager::renderSidebar()` y sus ítems usan `url_is()` |
 | §5/§16 | `DataTableTrait` está disponible para cualquier Modelo de plugin via `use \App\Traits\DataTableTrait` |
@@ -1629,7 +1652,7 @@ class PluginTestCase extends \CodeIgniter\Test\CIUnitTestCase
 | §11 | Fechas en ISO en DB, `d/m/Y` en UI, `<input type="date">` en forms |
 | §12 | Solo FontAwesome en vistas de plugins (no Lucide) |
 | §13 | Breadcrumbs usando `App\Libraries\Breadcrumb` con las clases del ERP |
-| §14 | Vistas de plugins extienden `<?= $this->extend($layout) ?>` — el mismo layout del ERP |
+| §14 | Vistas de plugins extienden `<?= $this->extend($layout) ?>` y el bloque `main` lleva `<main class="content">` (margen AppStack; sin esa clase el contenido queda pegado al sidebar o al borde) |
 | §15 | `$viewData` + `renderLayout()` para GET. `setOutputSuccess()`/`setOutputError()` + `jsonWithCsrf()` para AJAX |
 | §16 | DataTableTrait con `$column_order` y `$column_search` en modelos del plugin |
 | §17 | `notifyShow()` para feedback AJAX. Nunca `alert()` |

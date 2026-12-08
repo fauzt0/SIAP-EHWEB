@@ -6,7 +6,6 @@
 
 <?php $this->section('pageStyles'); ?>
 <style>
-    .ni-wrap { max-width: 1100px; }
     .ni-composer, .ni-card {
         border: 0;
         border-radius: 12px;
@@ -45,12 +44,17 @@
 $noteRoutes = $noteRoutes ?? [];
 $noteColors = $noteColors ?? ['#fff9c4'];
 ?>
-<div class="container-fluid p-0 ni-wrap">
-    <div class="row mb-3">
-        <div class="col-12">
-            <?= $breadcrumb ?? '' ?>
-            <h1 class="h3 mb-1"><i class="fas fa-sticky-note me-2"></i><?= esc($pageTitle ?? 'Notas internas') ?></h1>
-            <p class="text-muted mb-0">Notas personales de tu usuario. Negrita, cursiva y subrayado.</p>
+<main class="content">
+<div class="container-fluid p-0">
+    <div class="row mb-2 mb-xl-3">
+        <div class="col-auto d-none d-sm-block">
+            <h1 class="h3 mb-3"><i class="fas fa-sticky-note me-2"></i><?= esc($pageTitle ?? 'Notas internas') ?></h1>
+            <p class="text-muted mb-0 pe-lg-4">Notas personales de tu usuario. Negrita, cursiva y subrayado.</p>
+        </div>
+        <div class="col-auto ms-auto text-end mt-n1">
+            <nav aria-label="breadcrumb">
+                <?= $breadcrumb ?? '' ?>
+            </nav>
         </div>
     </div>
 
@@ -89,6 +93,7 @@ $noteColors = $noteColors ?? ['#fff9c4'];
 
     <div id="ni-grid" class="ni-grid" aria-live="polite"></div>
 </div>
+</main>
 <?php $this->endSection(); ?>
 
 <?php $this->section('scripts'); ?>
@@ -258,7 +263,13 @@ $noteColors = $noteColors ?? ['#fff9c4'];
     }
 
     function load() {
-        post(routes.list, {}).then(function (data) {
+        fetch(routes.list, {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(function (response) {
+            return response.json().catch(function () { return {}; });
+        }).then(function (data) {
             if (!data.success) {
                 showError(data.message || 'No se pudieron cargar las notas.');
                 return;

@@ -63,10 +63,15 @@ headers: {
 <a name="2-gestión-de-seguridad-csrf"></a>
 ## 2. Gestión de Seguridad CSRF y Renovación de Tokens
 
-El sistema utiliza un filtro de seguridad personalizado (`CsrfTokenFilter.php`) que implementa una política de regeneración estricta.
+La protección CSRF del ERP usa **dos piezas** registradas en `app/Config/Filters.php`, más la configuración en `app/Config/Security.php` (`$regenerate = true`, token en sesión, cabecera `X-CSRF-TOKEN`):
+
+1. **Filtro `csrf` (before, global)** — Clase nativa de CodeIgniter. En POST, PUT, DELETE y PATCH **valida** el token enviado (campo del formulario o cabecera) y, si la petición es correcta, **invalida el hash anterior y genera uno nuevo** según `Config\Security::$regenerate`. Si falla la validación, responde `403` y el cliente debe corregir o recargar; no cuenta con un token “siguiente” útil en esa respuesta.
+2. **Filtro `csrfTokenFilter` / `CsrfTokenFilter` (after, global)** — **No regenera por sí solo**: solo escribe en la **cabecera de respuesta** `<?= csrf_header() ?>` el valor actual de `csrf_hash()` después de que el filtro `csrf` haya hecho su trabajo. Es lo que consume el front (DataTables `xhr.dt`, `fetch`, etc.).
+
+Las lecturas **GET** no pasan por la verificación ni por la cabecera de renovación del filtro after; por eso los widgets globales o precargas AJAX deben listar datos con GET y reservar POST para mutaciones (véase §2.D).
 
 > [!NOTE]
-> Cada petición exitosa (POST, PUT, DELETE) invalida el token anterior y genera uno nuevo que se envía en las cabeceras de respuesta.
+> Cada petición mutante **exitosa** deja un token nuevo en sesión; el front debe leerlo del header `<?= csrf_header() ?>` (o del campo `csrf` en JSON cuando el controlador use `jsonWithCsrf()`).
 
 **Obligación del Desarrollador:**
 El frontend debe capturar siempre el nuevo hash desde el header `<?= csrf_header() ?>` y actualizar el campo oculto del formulario. Esto evita errores `403 Forbidden` en peticiones subsecuentes.
@@ -131,6 +136,16 @@ fetch(url, {
     return response.json();
 })
 ```
+
+### D. Peticiones concurrentes y plugins (`layout.footer`)
+
+Cada POST regenera el token. Dos POST en paralelo (por ejemplo DataTables de un módulo del ERP y un `fetch` de un plugin) invalidan el mismo hash: una de las dos peticiones recibe `SecurityException` y la tabla queda vacía.
+
+Reglas:
+
+1. El layout autenticado ya incluye `#csrf_token`. No duplicar el input en la vista del plugin.
+2. Los widgets globales inyectados en `layout.footer` **no deben hacer POST al cargar la página**. Las lecturas del menú superior / dashboard usan **GET AJAX** (`X-Requested-With: XMLHttpRequest`). Las mutaciones siguen en POST con renovación del token.
+3. Toda vista de plugin (y de módulo) envuelve el contenido en `<main class="content">` (§14). Sin esa clase AppStack no aplica el margen del área útil y el contenido queda pegado al sidebar o al borde derecho.
 
 ---
 
@@ -388,6 +403,14 @@ Toda vista de módulo debe extender un layout maestro y definir las secciones (`
 </script>
 <?php $this->endSection(); ?>
 ```
+
+### C. Slots de plugins (PLUGIN-000b)
+
+Los plugins no duplican el offcanvas ni el dashboard. El ERP recolecta slots con `PluginSlotCollector` (`agentic/plugin_000b_tabs_dashboard.md`):
+
+- Offcanvas CRM / pedidos / cotizaciones: pestañas extra (`crm.client.show.tabs`, `sales.order.show.tabs`, `sales.quote.show.tabs`) vía `erpPluginTabs()` en `tools.js`.
+- Inicio `/nat`: widgets `dashboard.widgets` dentro de `<main class="content">`.
+- El `title` se escapa; el `html` lo aporta un plugin instalado por un administrador. Iconos FontAwesome (`fa-…`, §12). Lecturas GET; mutaciones POST con CSRF (§2.D).
 
 ---
 

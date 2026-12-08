@@ -17,6 +17,7 @@ Sistema de gestión de proyectos y tareas integrado al ERP:
 - Comentarios en tareas con mención de usuarios (`@usuario`)
 - Reportes de avance: % completado, horas estimadas vs reales, carga por persona
 - Alertas de tareas vencidas y hitos próximos
+- Widget de “Mis tareas” / resumen en `/nat` vía `dashboard.widgets` (PLUGIN-000b, `plugin_000b_tabs_dashboard.md`). Tabs de cliente/pedido si el proyecto se vincula a CRM: `crm.client.show.tabs` / `sales.order.show.tabs`, nunca hooks reservados.
 
 ---
 
@@ -313,7 +314,7 @@ document.querySelectorAll('.kanban-column').forEach(column => {
 | §11 | `<input type="date">` para start_date, due_date. `d/m/Y` en DataTable. ISO en DB |
 | §12 | FontAwesome: `fa-project-diagram`, `fa-tasks`, `fa-calendar-alt`, `fa-clock`, `fa-flag`. Sin Lucide en DataTables |
 | §13 | Breadcrumbs en todas las vistas de página completa |
-| §14 | Vistas extienden `$layout` con secciones `title`, `main`, `scripts` |
+| §14 | Vistas extienden `$layout` con secciones `title`, `main`, `scripts` y `<main class="content">` |
 | §15 | `renderLayout()` para GET. `setOutputSuccess()`/`setOutputError()` + `jsonWithCsrf()` para POST |
 | §17 | `notifyShow()` para feedback. Drag&Drop usa feedback visual (clase CSS), no `alert()` |
 | §18 | Adjuntos en `WRITEPATH/uploads/plugins/project-manager/{task_id}/`. Ruta relativa en DB |
