@@ -213,7 +213,7 @@ En entornos con Basic Auth nginx del sandbox, la CLI es la vía fiable.
 ```bash
 php spark plugin:doctor          # 0 errores
 php spark migrate                # “Migrations complete” (sin pendientes)
-php tests/smoke_notas_internas.php
+php tests/run_fases_ad.php       # Market, 000b, notas, usuarios CSRF, ciclo CLI fixture
 php tests/smoke_recurring_due.php
 php tests/smoke_supplier_reports.php
 php tests/smoke_suppliers_integration.php

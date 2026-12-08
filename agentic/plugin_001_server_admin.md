@@ -770,7 +770,7 @@ Este es el plugin más complejo. Implementa en este orden:
 1. Migraciones (5 tablas en orden)
 2. Modelos (ServerModel, KnowledgeBaseModel con DataTableTrait)
 3. Services (DirectAdminClient, InterServerClient, SshProxyService con phpseclib)
-4. Hooks: solo `alert.detect`. Menú con `getSidebarItems()`. No registrar `sidebar.render` ni `supplier.show.tabs`
+4. Hooks: `alert.detect`; en ficha cliente `crm.client.show.tabs` (PLUGIN-000b). Menú con `getSidebarItems()`. No registrar `sidebar.render` ni `supplier.show.tabs`
 5. Controladores (ServerController 18 métodos, KnowledgeBaseController 8 métodos)
 6. Vistas (servers_index, server_show con 5 tabs, server_monitor, server_ssh, knowledge_base)
 7. Rutas en Config/Routes.php del plugin

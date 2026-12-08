@@ -111,7 +111,8 @@ Ver `agentic/AUDITORIA_ARQUITECTURA.md` Apéndice D.
 ### Plugin System Core
 - [x] PLUGIN-000 núcleo (Manager, mercado, doctor, backups)
 - [x] PLUGIN-000b tabs offcanvas + `dashboard.widgets`
-- [ ] PLUGIN-001 … PLUGIN-006 (ver lista anterior en historial de git del TODO o `agentic/avance.md`)
+- [x] Fase D: smoke CLI mercado (`tests/smoke_plugin_cli.php`, `tests/run_fases_ad.php`)
+- [ ] PLUGIN-001 … PLUGIN-006 (no empezar sin autorización; specs en `agentic/`)
 
 *(Detalle de checkboxes históricos conservado en commits previos de este archivo si se necesita trazabilidad.)*
 

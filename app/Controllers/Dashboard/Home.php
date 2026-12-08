@@ -5,10 +5,8 @@
 
 namespace App\Controllers\Dashboard;
 use App\Controllers\BaseController;
-use CodeIgniter\HTTP\ResponseInterface;
 use App\Libraries\Breadcrumb;
 use App\Libraries\PluginSystem\PluginSlotCollector;
-use CodeIgniter\RESTful\ResourceController;
 
 class Home extends BaseController
 {
