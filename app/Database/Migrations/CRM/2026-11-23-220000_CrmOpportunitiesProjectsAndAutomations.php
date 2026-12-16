@@ -404,14 +404,17 @@ class CrmOpportunitiesProjectsAndAutomations extends Migration
      */
     private function addColumnIfMissing(string $table, string $column, array $definition): void
     {
+        $this->db->resetDataCache();
         if ($this->db->fieldExists($column, $table)) {
             return;
         }
         $this->forge->addColumn($table, [$column => $definition]);
+        $this->db->resetDataCache();
     }
 
     private function addIndexIfMissing(string $table, string $indexName, string $column): void
     {
+        $this->db->resetDataCache();
         $indexes = $this->db->getIndexData($table);
         foreach ($indexes as $idx) {
             if (strcasecmp((string) $idx->name, $indexName) === 0) {
@@ -419,5 +422,6 @@ class CrmOpportunitiesProjectsAndAutomations extends Migration
             }
         }
         $this->db->query('ALTER TABLE `' . $table . '` ADD INDEX `' . $indexName . '` (`' . $column . '`)');
+        $this->db->resetDataCache();
     }
 }

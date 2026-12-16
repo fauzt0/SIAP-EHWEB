@@ -22,9 +22,42 @@ class AccountingModuleLedgerFoliosAndInvoices extends Migration
 
     public function down()
     {
+        $this->db->resetDataCache();
+        $this->db->disableForeignKeyChecks();
+
         if ($this->db->tableExists('fin_supplier_invoices')) {
             $this->forge->dropTable('fin_supplier_invoices', true);
         }
+
+        $this->dropIndexIfExists('fin_accounts', 'idx_fin_accounts_company');
+        $this->dropColumnIfExists('fin_accounts', ['company_id', 'branch_id']);
+
+        $this->dropIndexIfExists('fin_expenses', 'idx_fin_expenses_source');
+        $this->dropIndexIfExists('fin_expenses', 'idx_fin_expenses_payroll');
+        // purchase_order_id lo crea LinkRecurringPurchaseOrdersAndReminders; no se toca aquí.
+        $this->dropColumnIfExists('fin_expenses', [
+            'source_type',
+            'source_id',
+            'payroll_period_id',
+            'supplier_invoice_id',
+        ]);
+
+        $this->dropIndexIfExists('fin_payment_folios', 'idx_fin_folios_status');
+        $this->dropIndexIfExists('fin_payment_folios', 'idx_fin_folios_company');
+        // account_id, expense_id, requested_by y approved_by nacen en CreateFinancialModule.
+        $this->dropColumnIfExists('fin_payment_folios', [
+            'company_id',
+            'branch_id',
+            'executed_by',
+            'approved_at',
+            'executed_at',
+        ]);
+
+        $this->dropIndexIfExists('fin_ledger_entries', 'idx_fin_ledger_reference');
+        $this->dropIndexIfExists('fin_ledger_entries', 'idx_fin_ledger_company');
+        $this->dropColumnIfExists('fin_ledger_entries', ['company_id', 'branch_id']);
+
+        $this->db->enableForeignKeyChecks();
     }
 
     private function extendAccounts(): void
@@ -251,14 +284,17 @@ class AccountingModuleLedgerFoliosAndInvoices extends Migration
      */
     private function addColumnIfMissing(string $table, string $column, array $definition): void
     {
+        $this->db->resetDataCache();
         if ($this->db->fieldExists($column, $table)) {
             return;
         }
         $this->forge->addColumn($table, [$column => $definition]);
+        $this->db->resetDataCache();
     }
 
     private function addIndexIfMissing(string $table, string $indexName, string $column): void
     {
+        $this->db->resetDataCache();
         $indexes = $this->db->getIndexData($table);
         foreach ($indexes as $idx) {
             if (strcasecmp((string) $idx->name, $indexName) === 0) {
@@ -266,5 +302,42 @@ class AccountingModuleLedgerFoliosAndInvoices extends Migration
             }
         }
         $this->db->query('ALTER TABLE `' . $table . '` ADD INDEX `' . $indexName . '` (`' . $column . '`)');
+        $this->db->resetDataCache();
+    }
+
+    /**
+     * @param list<string> $columns
+     */
+    private function dropColumnIfExists(string $table, array $columns): void
+    {
+        if (! $this->db->tableExists($table)) {
+            return;
+        }
+        $this->db->resetDataCache();
+        $present = [];
+        foreach ($columns as $column) {
+            if ($this->db->fieldExists($column, $table)) {
+                $present[] = $column;
+            }
+        }
+        if ($present !== []) {
+            $this->forge->dropColumn($table, $present);
+            $this->db->resetDataCache();
+        }
+    }
+
+    private function dropIndexIfExists(string $table, string $indexName): void
+    {
+        if (! $this->db->tableExists($table)) {
+            return;
+        }
+        $this->db->resetDataCache();
+        foreach ($this->db->getIndexData($table) as $idx) {
+            if (strcasecmp((string) $idx->name, $indexName) === 0) {
+                $this->db->query('ALTER TABLE `' . $table . '` DROP INDEX `' . $indexName . '`');
+                $this->db->resetDataCache();
+                return;
+            }
+        }
     }
 }

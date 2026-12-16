@@ -76,6 +76,12 @@ class FixFinExpensesRecurringIndexes extends Migration
         }
 
         if ($this->indexExists('fin_expenses', 'uk_fin_expenses_recurring_period')) {
+            // InnoDB usa este UNIQUE como índice de fk_fin_expenses_recurring.
+            if (! $this->indexExists('fin_expenses', 'idx_fin_expenses_recurring_id')) {
+                $this->db->query(
+                    'ALTER TABLE fin_expenses ADD INDEX idx_fin_expenses_recurring_id (recurring_expense_id)'
+                );
+            }
             $this->db->query('ALTER TABLE fin_expenses DROP INDEX uk_fin_expenses_recurring_period');
         }
 

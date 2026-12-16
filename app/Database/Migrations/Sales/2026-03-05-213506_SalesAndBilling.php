@@ -129,11 +129,13 @@ class SalesAndBilling extends Migration
     public function down()
     {
         $this->db->disableForeignKeyChecks();
-        $this->forge->dropTable('service_renewal_logs');
-        $this->forge->dropTable('customer_services');
-        $this->forge->dropTable('billing_invoices');
-        $this->forge->dropTable('sales_order_items');
-        $this->forge->dropTable('sales_orders');
+        $this->forge->dropTable('customer_wallet_transactions', true);
+        $this->forge->dropTable('service_renewal_logs', true);
+        $this->forge->dropTable('customer_services', true);
+        $this->forge->dropTable('billing_payments', true);
+        $this->forge->dropTable('billing_invoices', true);
+        $this->forge->dropTable('sales_order_items', true);
+        $this->forge->dropTable('sales_orders', true);
         $this->db->enableForeignKeyChecks();
     }
 }

@@ -84,6 +84,10 @@ class HrContractVersioningFix extends Migration
 
         $indexExists = $db->query("SHOW INDEX FROM hr_contracts WHERE Key_name = 'idx_hr_contracts_profile_version'")->getResult();
         if (! empty($indexExists)) {
+            $profileIdx = $db->query("SHOW INDEX FROM hr_contracts WHERE Key_name = 'hr_contracts_profile_id_foreign'")->getResult();
+            if (empty($profileIdx)) {
+                $db->query('CREATE INDEX hr_contracts_profile_id_foreign ON hr_contracts (profile_id)');
+            }
             $db->query('DROP INDEX idx_hr_contracts_profile_version ON hr_contracts');
         }
 
