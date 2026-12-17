@@ -328,7 +328,7 @@ Hook: `chatbot.contact.identified` → CRM plugin escucha y auto-crea el contact
 | §11 | Fechas de mensajes mostradas en `d/m/Y H:i`. ISO en DB |
 | §12 | FontAwesome: `fa-comment-dots`, `fa-whatsapp` (brand), `fa-telegram` (brand), `fa-robot` |
 | §13 | Breadcrumbs en vistas de administración |
-| §14 | Vistas extienden `$layout`. Widget webchat usa su propio HTML mínimo |
+| §14 | Vistas internas extienden `$layout` con `<main class="content">`. Widget webchat usa su propio HTML mínimo |
 | §15 | `jsonWithCsrf()` en POST internos. Webhooks devuelven JSON plano (sin CSRF) |
 | §17 | `notifyShow()` para feedback en admin. Sin alerts en webhooks |
 | §18 | Medios recibidos (imágenes, audios) en `WRITEPATH/uploads/plugins/chatbot-crm/media/` |

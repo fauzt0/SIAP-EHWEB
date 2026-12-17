@@ -142,12 +142,14 @@ class ProductsCatalog extends Migration
     {
         $this->db->disableForeignKeyChecks();
 
-        $this->forge->dropTable('catalog_categories');
-        $this->forge->dropTable('catalog_products');
-        $this->forge->dropTable('catalog_product_plans');
-        $this->forge->dropTable('catalog_product_attributes');
-        $this->forge->dropTable('catalog_product_relations');
-        $this->forge->dropTable('marketing_discounts');
+        $this->forge->dropTable('inventory_movements', true);
+        $this->forge->dropTable('catalog_product_stock', true);
+        $this->forge->dropTable('marketing_discounts', true);
+        $this->forge->dropTable('catalog_product_relations', true);
+        $this->forge->dropTable('catalog_product_attributes', true);
+        $this->forge->dropTable('catalog_product_plans', true);
+        $this->forge->dropTable('catalog_products', true);
+        $this->forge->dropTable('catalog_categories', true);
 
         $this->db->enableForeignKeyChecks();
     }

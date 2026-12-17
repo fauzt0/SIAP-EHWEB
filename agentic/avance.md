@@ -1,9 +1,9 @@
 # Avance del núcleo de plugins
 
-**Última actualización:** 2026-10-16  
-**Rama de trabajo:** `feat/plugin-system-architecture` (publicada en `origin`)  
-**HEAD:** último commit en `origin/feat/plugin-system-architecture` (tabla siguiente; puede incluir ajustes menores de este `.md`)  
-**Estado general:** **[PLUGIN-000] cerrado** en código y documentación v1.2. Pendientes de producto: **PLUGIN-000b** y plugins **001–006** (solo specs en `agentic/`).
+**Última actualización:** 2026-12-07 (America/Mexico_City)  
+**Rama de trabajo:** `cursor/agente-nube-841d`  
+**HEAD:** núcleo PLUGIN-000 + 000b + smoke CLI (fase D)  
+**Estado general:** **[PLUGIN-000] cerrado**. **[PLUGIN-000b] cerrado** (tabs offcanvas + `dashboard.widgets`). **Fase D:** smoke CLI del mercado (`tests/smoke_plugin_cli.php`, `tests/run_fases_ad.php`). Pendientes de producto: plugins **001–006** (solo specs).
 
 ---
 
@@ -49,8 +49,9 @@ El sprint `8945ab0` (documentos legales, bitácora, nóminas, etc.) está en la 
 
 **Fuera de PLUGIN-000 (abierto):**
 
-- [ ] **[PLUGIN-000b]** Tabs en offcanvas + `dashboard.widgets` (bloquea 001 y 006)
-- [ ] **[PLUGIN-001]** … **[PLUGIN-006]** — revisar hooks contra contrato v1; no codificar sin revisión humana
+- [x] **[PLUGIN-000b]** Tabs en offcanvas + `dashboard.widgets` (`plugin_000b_tabs_dashboard.md`)
+- [x] **[Fase D]** Smoke CLI mercado: `tests/smoke_plugin_cli.php` (ciclo fixture install→settings→deactivate→uninstall→restore→purge) y `tests/run_fases_ad.php`
+- [ ] **[PLUGIN-001]** … **[PLUGIN-006]** — revisar hooks contra contrato v1; no codificar sin autorización
 
 ---
 
