@@ -634,7 +634,7 @@ $taxRegimes = [
                                 <div class="d-flex align-items-center">
                                   <i class="fas <?= $isDeleted ? 'fa-file-archive text-muted' : 'fa-file-alt text-primary' ?> me-2"></i>
                                   <span class="small text-truncate" style="max-width: 150px;"><?= basename($doc->file_path) ?></span>
-                                  <a href="<?= base_url('nat/hr/documents/download/' . $doc->id) ?>?action=view" target="_blank" class="btn btn-link btn-sm ms-auto py-0 <?= $isDeleted ? 'disabled text-muted' : '' ?>">
+                                  <a href="<?= route_to('hr.documents.download', $doc->id) ?>?action=view" target="_blank" class="btn btn-link btn-sm ms-auto py-0 <?= $isDeleted ? 'disabled text-muted' : '' ?>">
                                     <i class="fas fa-eye"></i> Ver
                                   </a>
                                 </div>
@@ -941,7 +941,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         <div class="d-flex align-items-center">
                           <i class="fas fa-file-alt text-primary me-2"></i>
                           <span class="small text-truncate" style="max-width: 150px;">${doc.file_path}</span>
-                          <a href="<?= base_url('nat/hr/documents/download/') ?>${doc.id}?action=view" target="_blank" class="btn btn-link btn-sm ms-auto py-0">
+                          <a href="<?= rtrim(route_to('hr.documents.download', 999999), '999999') ?>${doc.id}?action=view" target="_blank" class="btn btn-link btn-sm ms-auto py-0">
                             <i class="fas fa-eye"></i> Ver
                           </a>
                         </div>
@@ -991,7 +991,7 @@ document.addEventListener('DOMContentLoaded', function () {
           const formData = new FormData();
           formData.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
 
-          fetch('<?= base_url('nat/hr/documents/delete/') ?>' + id, { 
+          fetch(<?= json_encode(rtrim(route_to('hr.documents.delete', 999999), '999999')) ?> + id, { 
               method: 'POST',
               body: formData,
               headers: { 'X-Requested-With': 'XMLHttpRequest' }
@@ -1012,7 +1012,7 @@ document.addEventListener('DOMContentLoaded', function () {
           const formData = new FormData();
           formData.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
 
-          fetch('<?= base_url('nat/hr/documents/restore/') ?>' + id, { 
+          fetch(<?= json_encode(rtrim(route_to('hr.documents.restore', 999999), '999999')) ?> + id, { 
               method: 'POST',
               body: formData,
               headers: { 'X-Requested-With': 'XMLHttpRequest' }
@@ -1058,7 +1058,7 @@ document.addEventListener('DOMContentLoaded', function () {
           formData.append('document_file', fileInput.files[0]);
       }
 
-      fetch('<?= base_url('nat/hr/documents/update/') ?>' + id, {
+      fetch(<?= json_encode(rtrim(route_to('hr.documents.update', 999999), '999999')) ?> + id, {
           method: 'POST',
           body: formData,
           headers: { 'X-Requested-With': 'XMLHttpRequest' }

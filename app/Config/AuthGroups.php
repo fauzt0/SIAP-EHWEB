@@ -138,6 +138,7 @@ class AuthGroups extends ShieldAuthGroups
         'admin.manage-users'  => 'Can manage users',
         'admin.audit-log'     => 'Ver bitácora global del sistema',
         'admin.manage-plugins' => 'Instalar, desinstalar y configurar plugins del sistema',
+        'admin.manage-organization' => 'Gestionar perfil de empresa, sucursales y modo de asistencia',
         
         // User management
         'users.create'        => 'Can create new users',

@@ -124,4 +124,60 @@ class AttendanceController extends BaseHrController
 
         return redirect()->to(route_to('logout'));
     }
+
+    public function clockStatus(): ResponseInterface
+    {
+        if (! $this->request->isAJAX()) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        }
+
+        $userId = (int) auth()->id();
+        $row    = $this->attendanceModel->todaysRowForUser($userId);
+        $this->setOutputSuccess('OK', [
+            'mode'        => \App\Libraries\HrAttendancePolicy::mode(),
+            'now'         => date('c'),
+            'ip'          => $this->request->getIPAddress(),
+            'today'       => $row,
+            'can_punch_for_others' => auth()->user()?->can('hr.edit') ?? false,
+            'users'       => auth()->user()?->can('hr.edit') ? $this->attendanceModel->listUsersForFilter() : [],
+        ]);
+
+        return $this->jsonWithCsrf($this->outputData);
+    }
+
+    public function punchAjax(): ResponseInterface
+    {
+        $this->assertAjaxPost();
+
+        $action = (string) $this->request->getPost('action');
+        $userId = (int) auth()->id();
+        $forId  = (int) $this->request->getPost('user_id');
+        if ($forId > 0 && $forId !== $userId) {
+            if (! auth()->user()?->can('hr.edit')) {
+                $this->setOutputError('No puedes marcar asistencia de otro trabajador.');
+                return $this->jsonWithCsrf($this->outputData);
+            }
+            $userId = $forId;
+        }
+
+        $result = $this->attendanceModel->punch($userId, $action, [
+            'ip'         => $this->request->getIPAddress(),
+            'user_agent' => (string) $this->request->getUserAgent(),
+            'lat'        => $this->request->getPost('lat'),
+            'lng'        => $this->request->getPost('lng'),
+            'timezone'   => (string) $this->request->getPost('timezone'),
+        ]);
+
+        if ($result['ok']) {
+            $this->activityLogModel->logActivity(
+                $action === 'in' ? 'hr_checkin' : 'hr_checkout',
+                'Marcó ' . ($action === 'in' ? 'entrada' : 'salida') . ' (usuario ID ' . $userId . ') IP ' . $this->request->getIPAddress()
+            );
+            $this->setOutputSuccess($result['message'], $result['row']);
+        } else {
+            $this->setOutputError($result['message']);
+        }
+
+        return $this->jsonWithCsrf($this->outputData);
+    }
 }

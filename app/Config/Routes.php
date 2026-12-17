@@ -91,9 +91,12 @@ $routes->group('nat', function ($routes) { //equivalente a /admin o /erp
       // Perfil de trabajador (Offcanvas + vista completa)
       $routes->get('worker/show_ajax/(:num)', 'HR\WorkerController::show_ajax/$1', ['as' => 'hr.worker.show_ajax', 'filter' => 'permission:hr.view']);
       
-      // Gestión de Incidencias (Fase 2)
+      // Gestión de Incidencias
+      $routes->get('incidences', 'HR\WorkerIncidenceController::index', ['as' => 'hr.incidences.index', 'filter' => 'permission:hr.view']);
+      $routes->post('incidences/list-ajax', 'HR\WorkerIncidenceController::listAjax', ['as' => 'hr.incidences.listAjax', 'filter' => 'permission:hr.view']);
       $routes->post('worker/incidence/add', 'HR\WorkerIncidenceController::addIncidenceAjax', ['as' => 'hr.worker.incidence.add', 'filter' => 'permission:hr.edit']);
       $routes->post('worker/incidence/update_status', 'HR\WorkerIncidenceController::updateIncidenceStatusAjax', ['as' => 'hr.worker.incidence.update', 'filter' => 'permission:hr.edit']);
+      $routes->get('incidences/file/(:num)', 'HR\WorkerIncidenceController::downloadIncidenceFile/$1', ['as' => 'hr.incidences.file', 'filter' => 'permission:hr.view']);
       
       // Gestión de Vacaciones (Fase 3)
       $routes->get('worker/vacations/global', 'HR\WorkerVacationController::getGlobalVacations', ['as' => 'hr.worker.vacations.global', 'filter' => 'permission:hr.view']);
@@ -118,7 +121,7 @@ $routes->group('nat', function ($routes) { //equivalente a /admin o /erp
       // Edición de trabajador
       $routes->get('worker/edit/(:num)', 'HR\WorkerController::edit/$1', ['as' => 'hr.worker.edit', 'filter' => 'permission:hr.edit']);
       $routes->post('worker/update/(:num)', 'HR\WorkerController::update/$1', ['as' => 'hr.worker.update', 'filter' => 'permission:hr.edit']);
-      $routes->post('worker/add_document_ajax/(:num)', 'HR\WorkerController::addDocumentAjax/$1', ['as' => 'hr.worker.add_document_ajax', 'filter' => 'permission:hr.edit']);
+      $routes->post('worker/add_document_ajax/(:num)', 'HR\WorkerDocumentController::addDocumentAjax/$1', ['as' => 'hr.worker.add_document_ajax', 'filter' => 'permission:hr.edit']);
 
       // Eliminación y restauración (Soft Delete)
       $routes->post('worker/delete/(:num)', 'HR\WorkerController::delete/$1', ['as' => 'hr.worker.delete', 'filter' => 'permission:hr.delete']);
@@ -348,6 +351,12 @@ $routes->group('nat', function ($routes) { //equivalente a /admin o /erp
     });
 
         $routes->get('session/checkout-logout', 'HR\AttendanceController::checkoutLogout', ['as' => 'hr.attendance.checkout_logout']);
+        $routes->get('session/clock/status', 'HR\AttendanceController::clockStatus', ['as' => 'hr.clock.status']);
+        $routes->post('session/clock/punch', 'HR\AttendanceController::punchAjax', ['as' => 'hr.clock.punch']);
+        $routes->get('session/my-vacations', 'HR\WorkerVacationController::myVacations', ['as' => 'hr.my_vacations']);
+        $routes->post('session/my-vacations/request', 'HR\WorkerVacationController::requestMyVacation', ['as' => 'hr.my_vacations.request']);
+        $routes->get('session/my-incidences', 'HR\WorkerIncidenceController::myIncidences', ['as' => 'hr.my_incidences']);
+        $routes->post('session/my-incidences/request', 'HR\WorkerIncidenceController::requestMyIncidence', ['as' => 'hr.my_incidences.request']);
 
         // ── Sistema de Alertas / Notificaciones ─────────────────────────
         $routes->group('alerts', function ($routes) {

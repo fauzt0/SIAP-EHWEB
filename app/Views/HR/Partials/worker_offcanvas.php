@@ -312,6 +312,7 @@
                             <i class="fas fa-folder-open me-1 text-primary"></i>Expediente Digital
                         </h6>
                     </div>
+                    <div id="oc-missing-docs" class="d-none"></div>
                     <div id="oc-documents-list" class="list-group list-group-flush border rounded overflow-hidden">
                         <!-- Se puebla vía JS -->
                     </div>
@@ -591,6 +592,7 @@
 
                 // Cargar expediente digital
                 renderDocuments(resp.response.documents || []);
+                renderMissingDocuments(resp.response.missing_documents || []);
             })
             .catch(error => {
                 console.error('Error en worker show_ajax:', error);
@@ -603,6 +605,30 @@
      * renderDocuments(docs)
      * Renderiza la lista de documentos del expediente digital en el offcanvas.
      */
+    function renderMissingDocuments(missing) {
+        const box = document.getElementById('oc-missing-docs');
+        const tabBtn = document.getElementById('oc-tab-documentos-tab');
+        if (!box) return;
+
+        const count = Array.isArray(missing) ? missing.length : 0;
+        if (tabBtn) {
+            const label = count > 0
+                ? '<i class="fas fa-folder-open fa-fw me-1"></i>Documentos <span class="badge bg-danger">' + count + '</span>'
+                : '<i class="fas fa-folder-open fa-fw me-1"></i>Documentos';
+            tabBtn.innerHTML = label;
+        }
+
+        if (count === 0) {
+            box.className = 'd-none';
+            box.innerHTML = '';
+            return;
+        }
+
+        const names = missing.map(function (d) { return d.name; }).join(', ');
+        box.className = 'alert alert-danger py-2 px-3 small mb-3';
+        box.innerHTML = '<strong>Faltan ' + count + ' documento(s):</strong> ' + names;
+    }
+
     function renderDocuments(docs) {
         const container = document.getElementById('oc-documents-list');
         if (!container) return;
@@ -620,7 +646,7 @@
             const dateObj = new Date(doc.created_at);
             const dateStr = dateObj.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
             // Generar URL usando base_url() y el ID
-            const downloadUrl = '<?= base_url('nat/hr/documents/download/') ?>' + doc.id;
+            const downloadUrl = <?= json_encode(rtrim(route_to('hr.documents.download', 999999), '999999')) ?> + doc.id;
 
             html += `
                 <div class="list-group-item px-3 py-2 border-0 border-bottom">
@@ -848,14 +874,20 @@
      * Placeholder para reporte de incidencias
      */
     function openNewIncidenceModal() {
-        if (typeof notifyShow === 'function') notifyShow('Funcionalidad de reporte de incidencias en desarrollo.', 'info');
+        const profileId = document.getElementById('offcanvasWorker')?.dataset.profileId;
+        const sel = document.getElementById('oc-inc-profile-id');
+        if (sel && profileId) sel.value = profileId;
+        const modalEl = document.getElementById('modalOcIncidence');
+        if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        else window.location.href = '<?= route_to('hr.incidences.index') ?>';
     }
 
     /**
      * Placeholder para solicitud de vacaciones
      */
     function openVacationRequestModal() {
-        if (typeof notifyShow === 'function') notifyShow('Funcionalidad de solicitud de vacaciones en desarrollo.', 'info');
+        const profileId = document.getElementById('offcanvasWorker').dataset.profileId;
+        if (profileId) openAddVacationModal(profileId);
     }
 
     // Event Listeners para Contratos y Vacaciones
@@ -1046,6 +1078,16 @@
                             <label class="form-label small fw-bold">Notas o Comentarios (Opcional)</label>
                             <textarea class="form-control" name="notes" rows="2" placeholder="Ej. Vacaciones de verano..."></textarea>
                         </div>
+                        <?php if (auth()->user()?->can('hr.edit')): ?>
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" value="1" id="vac_assign_approved" name="assign_approved">
+                                <label class="form-check-label small" for="vac_assign_approved">
+                                    Asignar y aprobar ahora (no queda pendiente)
+                                </label>
+                            </div>
+                        </div>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -1056,6 +1098,80 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="modalOcIncidence" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="formOcIncidence">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-exclamation-triangle text-danger me-2"></i>Registrar incidencia</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="profile_id" id="oc-inc-profile-id">
+                    <div class="mb-2">
+                        <label class="form-label small">Tipo</label>
+                        <select name="incidence_type" class="form-select" required>
+                            <option value="falta">Falta</option>
+                            <option value="retardo">Retardo</option>
+                            <option value="permiso">Permiso</option>
+                            <option value="incapacidad">Incapacidad</option>
+                            <option value="vacaciones">Vacaciones</option>
+                        </select>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small">Inicio</label>
+                            <input type="date" name="date" class="form-control" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Fin</label>
+                            <input type="date" name="end_date" class="form-control">
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <label class="form-label small">Notas</label>
+                        <textarea name="notes" class="form-control" rows="2"></textarea>
+                    </div>
+                    <div class="mt-2">
+                        <label class="form-label small">Adjuntos (PDF o imagen)</label>
+                        <input type="file" name="attachments[]" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif" multiple>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger" id="btnOcIncSave">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+document.getElementById('formOcIncidence')?.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const csrfInput = document.getElementById('csrf_token');
+    const btn = document.getElementById('btnOcIncSave');
+    btn.disabled = true;
+    const fd = new FormData(this);
+    if (csrfInput) fd.append('<?= csrf_token() ?>', csrfInput.value);
+    fetch('<?= route_to('hr.worker.incidence.add') ?>', {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        body: fd
+    }).then(r => {
+        const h = r.headers.get('<?= csrf_header() ?>');
+        if (h && csrfInput) csrfInput.value = h;
+        return r.json();
+    }).then(data => {
+        btn.disabled = false;
+        if (typeof notifyShow === 'function') notifyShow(data.message, data.success ? 'success' : 'danger');
+        if (data.success) {
+            bootstrap.Modal.getInstance(document.getElementById('modalOcIncidence'))?.hide();
+            e.target.reset();
+        }
+    }).catch(() => { btn.disabled = false; });
+});
+</script>
 
 <!-- Modal: Calculadora de Finiquito / Liquidación -->
 <div class="modal fade" id="modalSettlement" tabindex="-1" aria-hidden="true">

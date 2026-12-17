@@ -42,6 +42,7 @@ class OrganizationController extends BaseOrganizationController
             'primary_email'   => $this->request->getPost('primary_email'),
             'primary_phone'   => $this->request->getPost('primary_phone'),
             'website_url'     => $this->request->getPost('website_url'),
+            'attendance_mode' => $this->request->getPost('attendance_mode') ?: 'manual',
         ];
 
         $logoFile = $this->request->getFile('logo');

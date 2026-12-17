@@ -66,10 +66,16 @@ class ContractBaseModels
             <p>II.- EL TRABAJADOR declara ser de nacionalidad {{nacionalidad}}, con fecha de nacimiento {{fecha_nacimiento}}, CURP {{curp}}, RFC {{rfc}} y con domicilio en {{domicilio}}.</p>
             
             <h3>CLÁUSULAS</h3>
-            <p><strong>PRIMERA.-</strong> Este contrato se celebra por tiempo indeterminado conforme a lo dispuesto por el artículo 35 de la Ley Federal del Trabajo, iniciando labores a partir del día <strong>{{fecha_ingreso}}</strong>.</p>
-            <p><strong>SEGUNDA.-</strong> El TRABAJADOR se obliga a prestar sus servicios personales al PATRÓN con la categoría de <strong>{{puesto}}</strong> en el departamento de <strong>{{departamento}}</strong>.</p>
-            <p><strong>TERCERA.-</strong> El TRABAJADOR percibirá por la prestación de sus servicios un sueldo mensual de <strong>{{sueldo_mensual}}</strong>, el cual será cubierto los días {{dias_pago}} de cada mes.</p>
-            <p><strong>CUARTA.-</strong> La jornada de trabajo será de {{horas_semanales}} horas semanales, distribuidas de lunes a viernes en un horario de {{horario}}.</p>
+            <p><strong>PRIMERA.- Objeto y duración.</strong> Este contrato se celebra por tiempo indeterminado conforme a lo dispuesto por los artículos 25 y 35 de la Ley Federal del Trabajo, iniciando labores a partir del día <strong>{{fecha_ingreso}}</strong> en la sucursal <strong>{{sucursal}}</strong>.</p>
+            <p><strong>SEGUNDA.- Puesto y servicios.</strong> El TRABAJADOR se obliga a prestar sus servicios personales subordinados al PATRÓN con la categoría de <strong>{{puesto}}</strong> en el departamento de <strong>{{departamento}}</strong>, desempeñando las funciones inherentes al cargo y las conexas que se le asignen.</p>
+            <p><strong>TERCERA.- Salario.</strong> El TRABAJADOR percibirá un sueldo mensual de <strong>{{sueldo_mensual}}</strong> (salario diario {{sueldo_diario}}), cubierto de forma {{dias_pago}} mediante {{metodo_pago}}.</p>
+            <p><strong>CUARTA.- Jornada.</strong> La jornada será de {{horas_semanales}}, en el horario {{horario}}, con los descansos previstos en los artículos 69 a 75 de la LFT.</p>
+            <p><strong>QUINTA.- Lugar de trabajo.</strong> Los servicios se prestarán en {{domicilio_patron}}, o en el domicilio que el PATRÓN designe, incluyendo trabajo a distancia cuando así se convenga.</p>
+            <p><strong>SEXTA.- Seguridad social y prestaciones.</strong> El PATRÓN afiliará al TRABAJADOR al IMSS con NSS {{nss}} y cubrirá las cuotas obrero-patronales, INFONAVIT y las prestaciones de ley (aguinaldo, prima vacacional y participación de utilidades).</p>
+            <p><strong>SÉPTIMA.- Vacaciones.</strong> El TRABAJADOR gozará de vacaciones conforme a los artículos 76 a 81 de la LFT (reforma 2023) y la prima vacacional del 25% sobre los salarios de esos días.</p>
+            <p><strong>OCTAVA.- Confidencialidad y herramientas.</strong> El TRABAJADOR guardará secreto de la información de la empresa y usará las herramientas de trabajo exclusivamente para el servicio.</p>
+            <p><strong>NOVENA.- Terminación.</strong> El contrato podrá terminar por las causas de los artículos 46 a 55 de la LFT, con el finiquito o liquidación que corresponda.</p>
+            <p><strong>DÉCIMA.- Legislación y jurisdicción.</strong> Para su interpretación se aplica la Ley Federal del Trabajo y son competentes los tribunales laborales de {{ciudad}}.</p>
             
             ' . self::getSignatureBlock();
     }

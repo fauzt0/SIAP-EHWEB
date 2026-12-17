@@ -101,50 +101,137 @@ class WorkerVacationController extends BaseHrController
     }
 
     /**
-     * Registra una nueva solicitud de vacaciones
+     * RH registra o asigna vacaciones a un perfil.
      */
     public function addVacationAjax()
     {
-        if (!$this->request->isAJAX() || !$this->request->is('post')) {
-            return $this->response->setStatusCode(403)->setJSON(['error' => 'Petición denegada.']);
+        $this->assertAjaxPost();
+
+        $assignApproved = $this->request->getPost('assign_approved') === '1'
+            && auth()->user()?->can('hr.edit');
+
+        return $this->persistVacationPeriod(
+            (int) $this->request->getPost('profile_id'),
+            (string) $this->request->getPost('start_date'),
+            (string) $this->request->getPost('end_date'),
+            (string) ($this->request->getPost('notes') ?? ''),
+            $assignApproved
+        );
+    }
+
+    /**
+     * El trabajador en sesión solicita vacaciones sobre su propio perfil.
+     */
+    public function requestMyVacation()
+    {
+        $this->assertAjaxPost();
+
+        $profile = $this->profileModel->where('user_id', (int) user_id())->first();
+        if (! $profile) {
+            $this->setOutputError('No tienes un expediente de trabajador vinculado.');
+            return $this->jsonWithCsrf($this->outputData);
         }
 
-        $profileId = (int)$this->request->getPost('profile_id');
-        $startDate = $this->request->getPost('start_date');
-        $endDate   = $this->request->getPost('end_date');
-        $notes     = $this->request->getPost('notes');
+        return $this->persistVacationPeriod(
+            (int) $profile->id,
+            (string) $this->request->getPost('start_date'),
+            (string) $this->request->getPost('end_date'),
+            (string) ($this->request->getPost('notes') ?? ''),
+            false
+        );
+    }
 
-        if (!$profileId || !$startDate || !$endDate) {
+    /**
+     * Balance e historial del trabajador en sesión.
+     */
+    public function myVacations()
+    {
+        if (! $this->request->isAJAX()) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        }
+
+        $profile = $this->profileModel->where('user_id', (int) user_id())->first();
+        if (! $profile) {
+            $this->setOutputError('No tienes un expediente de trabajador vinculado.');
+            return $this->jsonWithCsrf($this->outputData);
+        }
+
+        return $this->getVacations((int) $profile->id);
+    }
+
+    private function persistVacationPeriod(
+        int $profileId,
+        string $startDate,
+        string $endDate,
+        string $notes,
+        bool $assignApproved
+    ) {
+        if ($profileId <= 0 || $startDate === '' || $endDate === '') {
             $this->setOutputError('Datos incompletos.');
-            return $this->response->setJSON($this->outputData);
+            return $this->jsonWithCsrf($this->outputData);
         }
 
-        // Calcular días hábiles entre fechas (L-V)
         $totalDays = $this->calculateBusinessDays($startDate, $endDate);
-
         if ($totalDays <= 0) {
             $this->setOutputError('El rango seleccionado no contiene días laborables válidos.');
-            return $this->response->setJSON($this->outputData);
+            return $this->jsonWithCsrf($this->outputData);
         }
 
-        $data = [
+        $employment = $this->employmentModel->where('profile_id', $profileId)->first();
+        if ($employment && ! empty($employment->hiring_date)) {
+            $taken   = $this->vacationModel->getTotalDaysTaken($profileId);
+            $balance = $this->calculateVacationBalance($employment->hiring_date, $taken);
+            if ($totalDays > (int) $balance['available']) {
+                $this->setOutputError(
+                    'Los días solicitados (' . $totalDays . ') superan el saldo disponible (' . $balance['available'] . ').'
+                );
+                return $this->jsonWithCsrf($this->outputData);
+            }
+        }
+
+        if ($this->findOverlap($profileId, $startDate, $endDate)) {
+            $this->setOutputError('Ya existe un periodo de vacaciones que se cruza con esas fechas.');
+            return $this->jsonWithCsrf($this->outputData);
+        }
+
+        $status = $assignApproved ? 'aprobado' : 'pendiente';
+        $data   = [
             'profile_id' => $profileId,
             'start_date' => $startDate,
             'end_date'   => $endDate,
             'total_days' => $totalDays,
-            'status'     => 'pendiente', // RH debe aprobarla desde el panel global
-            'notes'      => $notes,
+            'status'     => $status,
+            'notes'      => $notes !== '' ? $notes : null,
             'created_by' => user_id(),
         ];
 
-        if ($this->vacationModel->insert($data)) {
-            cache()->delete('hr_dashboard_stats');
-            $this->setOutputSuccess('Vacaciones registradas correctamente.');
-        } else {
+        if (! $this->vacationModel->insert($data)) {
             $this->setOutputError('Error al registrar las vacaciones.', $this->vacationModel->errors());
+            return $this->jsonWithCsrf($this->outputData);
         }
 
-        return $this->response->setJSON($this->outputData);
+        $newId = (int) $this->vacationModel->getInsertID();
+        cache()->delete('hr_dashboard_stats');
+        $this->activityLogModel->logActivity(
+            $assignApproved ? 'assign_vacation' : 'create_vacation',
+            sprintf(
+                '%s vacaciones ID %d al perfil %d (%s al %s, %d días, %s)',
+                $assignApproved ? 'Asignó' : 'Registró',
+                $newId,
+                $profileId,
+                $startDate,
+                $endDate,
+                $totalDays,
+                $status
+            )
+        );
+        $this->setOutputSuccess(
+            $assignApproved
+                ? 'Vacaciones asignadas y aprobadas.'
+                : 'Solicitud de vacaciones registrada. Pendiente de aprobación.'
+        );
+
+        return $this->jsonWithCsrf($this->outputData);
     }
 
     /**
@@ -190,14 +277,33 @@ class WorkerVacationController extends BaseHrController
             return $this->response->setJSON($this->outputData);
         }
 
-        if ($this->vacationModel->update($id, ['status' => $status])) {
+        $vacation = $this->vacationModel->find($id);
+        if (! $vacation) {
+            $this->setOutputError('Registro no encontrado.');
+            return $this->jsonWithCsrf($this->outputData);
+        }
+
+        $this->vacationModel->skipValidation(true);
+        $updated = $this->vacationModel->update($id, ['status' => $status, 'updated_by' => user_id()]);
+        $this->vacationModel->skipValidation(false);
+
+        if ($updated) {
             cache()->delete('hr_dashboard_stats');
+            $this->activityLogModel->logActivity(
+                'update_vacation',
+                sprintf(
+                    'Actualizó vacaciones ID %d (perfil %d) a estado %s',
+                    $id,
+                    (int) $vacation->profile_id,
+                    $status
+                )
+            );
             $this->setOutputSuccess('Estado actualizado correctamente.');
         } else {
             $this->setOutputError('Error al actualizar el estado.');
         }
 
-        return $this->response->setJSON($this->outputData);
+        return $this->jsonWithCsrf($this->outputData);
     }
 
     /**
@@ -226,10 +332,36 @@ class WorkerVacationController extends BaseHrController
 
         if ($this->vacationModel->delete($id)) {
             cache()->delete('hr_dashboard_stats');
+            $this->activityLogModel->logActivity(
+                'delete_vacation',
+                sprintf(
+                    'Eliminó vacaciones ID %d (perfil %d, %s al %s)',
+                    $id,
+                    (int) $vacation->profile_id,
+                    $vacation->start_date,
+                    $vacation->end_date
+                )
+            );
             $this->setOutputSuccess('Registro eliminado correctamente. Los días han sido devueltos al balance del trabajador.');
         } else {
             $this->setOutputError('Error al eliminar el registro.');
         }
-        return $this->response->setJSON($this->outputData);
+
+        return $this->jsonWithCsrf($this->outputData);
+    }
+
+    private function findOverlap(int $profileId, string $startDate, string $endDate, ?int $exceptId = null): ?object
+    {
+        $builder = $this->vacationModel
+            ->where('profile_id', $profileId)
+            ->whereIn('status', ['pendiente', 'aprobado'])
+            ->where('start_date <=', $endDate)
+            ->where('end_date >=', $startDate);
+
+        if ($exceptId) {
+            $builder->where('id !=', $exceptId);
+        }
+
+        return $builder->first();
     }
 }

@@ -136,6 +136,7 @@ $icons = [
 
             <form action="<?= route_to('user.profile_save') ?>" method="POST" enctype="multipart/form-data" id="profile-form">
               <?= csrf_field() ?>
+              <input type="hidden" id="csrf_token" value="<?= csrf_hash() ?>">
 
               <!-- Input de avatar (oculto, se activa desde el botón de la tarjeta) -->
               <input type="file" id="avatar-input" name="avatar" class="d-none" accept="image/png,image/jpg,image/jpeg,image/gif">
@@ -256,6 +257,91 @@ $icons = [
       </div><!-- /col derecha -->
 
     </div><!-- /row -->
+
+    <?php if (!empty($response['has_hr_profile'])): ?>
+    <div class="row">
+      <div class="col-12">
+        <div class="card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="card-title mb-0">
+              <i class="align-middle me-2" data-lucide="sun"></i>
+              Mis vacaciones
+            </h5>
+          </div>
+          <div class="card-body">
+            <p class="text-muted small">Solicita un periodo; Recursos Humanos lo aprueba o rechaza. Se descuentan días hábiles (lunes a viernes) según la LFT.</p>
+            <div class="row g-3 mb-3 text-center">
+              <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="fw-bold" id="my-vac-entitled">—</div><div class="small text-muted">Generados</div></div></div>
+              <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="fw-bold text-danger" id="my-vac-taken">—</div><div class="small text-muted">Gozados</div></div></div>
+              <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="fw-bold text-secondary" id="my-vac-expired">—</div><div class="small text-muted">Caducados</div></div></div>
+              <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="fw-bold text-success" id="my-vac-available">—</div><div class="small text-muted">Disponibles</div></div></div>
+            </div>
+            <form id="form-my-vacation" class="row g-2 align-items-end mb-3">
+              <div class="col-md-3">
+                <label class="form-label small">Inicio</label>
+                <input type="date" name="start_date" class="form-control" required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small">Fin</label>
+                <input type="date" name="end_date" class="form-control" required>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small">Notas</label>
+                <input type="text" name="notes" class="form-control" placeholder="Opcional">
+              </div>
+              <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-success" id="btn-my-vacation">Solicitar</button>
+              </div>
+            </form>
+            <div class="table-responsive">
+              <table class="table table-sm">
+                <thead><tr><th>Periodo</th><th>Días</th><th>Estado</th><th>Notas</th></tr></thead>
+                <tbody id="my-vac-history">
+                  <tr><td colspan="4" class="text-muted">Cargando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <hr>
+            <h6 class="mt-3">Permiso / incapacidad</h6>
+            <p class="text-muted small">Las vacaciones también puedes pedirlas como incidencia; RH las ve en la tabla de incidencias.</p>
+            <form id="form-my-incidence" class="row g-2 align-items-end mb-3">
+              <div class="col-md-3">
+                <label class="form-label small">Tipo</label>
+                <select name="incidence_type" class="form-select" required>
+                  <option value="permiso">Permiso</option>
+                  <option value="incapacidad">Incapacidad</option>
+                  <option value="vacaciones">Vacaciones</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small">Inicio</label>
+                <input type="date" name="date" class="form-control" required>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small">Fin</label>
+                <input type="date" name="end_date" class="form-control">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small">Notas</label>
+                <input type="text" name="notes" class="form-control">
+              </div>
+              <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-outline-danger" id="btn-my-inc">Solicitar</button>
+              </div>
+            </form>
+            <div class="table-responsive">
+              <table class="table table-sm">
+                <thead><tr><th>Periodo</th><th>Tipo</th><th>Estado</th><th>Notas</th></tr></thead>
+                <tbody id="my-inc-history">
+                  <tr><td colspan="4" class="text-muted">Cargando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <?php endif; ?>
   </div><!-- /container -->
 </main>
 <?= $this->endSection() ?>
@@ -351,5 +437,118 @@ document.getElementById('avatar-input')?.addEventListener('change', function() {
     });
   }
 })();
+
+<?php if (!empty($response['has_hr_profile'])): ?>
+(function() {
+  const csrfInput = document.getElementById('csrf_token');
+  const historyEl = document.getElementById('my-vac-history');
+
+  function loadMine() {
+    fetch('<?= route_to('hr.my_vacations') ?>', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(r => r.json())
+      .then(data => {
+        if (!data.success) {
+          historyEl.innerHTML = '<tr><td colspan="4" class="text-danger">' + (data.message || 'No se pudo cargar') + '</td></tr>';
+          return;
+        }
+        const info = data.response;
+        document.getElementById('my-vac-entitled').textContent = info.total_entitled;
+        document.getElementById('my-vac-taken').textContent = info.total_taken;
+        document.getElementById('my-vac-expired').textContent = info.expired;
+        document.getElementById('my-vac-available').textContent = info.available;
+        if (!info.history || info.history.length === 0) {
+          historyEl.innerHTML = '<tr><td colspan="4" class="text-muted">Sin solicitudes.</td></tr>';
+          return;
+        }
+        historyEl.innerHTML = info.history.map(function(v) {
+          return '<tr><td>' + v.start_date + ' al ' + v.end_date + '</td><td>' + v.total_days + '</td><td>' + v.status + '</td><td>' + (v.notes || '') + '</td></tr>';
+        }).join('');
+      })
+      .catch(function() {
+        historyEl.innerHTML = '<tr><td colspan="4" class="text-danger">Error de conexión.</td></tr>';
+      });
+  }
+
+  document.getElementById('form-my-vacation')?.addEventListener('submit', function(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-my-vacation');
+    btn.disabled = true;
+    const fd = new FormData(this);
+    if (csrfInput) fd.append('<?= csrf_token() ?>', csrfInput.value);
+    fetch('<?= route_to('hr.my_vacations.request') ?>', {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      body: fd
+    }).then(function(r) {
+      const h = r.headers.get('<?= csrf_header() ?>');
+      if (h && csrfInput) csrfInput.value = h;
+      return r.json();
+    }).then(function(data) {
+      btn.disabled = false;
+      if (data.csrf && csrfInput) csrfInput.value = data.csrf;
+      if (typeof notifyShow === 'function') notifyShow(data.message || (data.success ? 'Enviado' : 'Error'), data.success ? 'success' : 'danger');
+      if (data.success) {
+        e.target.reset();
+        loadMine();
+      }
+    }).catch(function() {
+      btn.disabled = false;
+      if (typeof notifyShow === 'function') notifyShow('Error de conexión', 'danger');
+    });
+  });
+
+  loadMine();
+
+  function loadMyInc() {
+    const el = document.getElementById('my-inc-history');
+    if (!el) return;
+    fetch('<?= route_to('hr.my_incidences') ?>', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(r => r.json())
+      .then(data => {
+        if (!data.success) {
+          el.innerHTML = '<tr><td colspan="4" class="text-danger">' + (data.message || 'Error') + '</td></tr>';
+          return;
+        }
+        const rows = data.response || [];
+        if (!rows.length) {
+          el.innerHTML = '<tr><td colspan="4" class="text-muted">Sin incidencias.</td></tr>';
+          return;
+        }
+        el.innerHTML = rows.map(function (i) {
+          const end = i.end_date && i.end_date !== i.date ? ' al ' + i.end_date : '';
+          return '<tr><td>' + i.date + end + '</td><td>' + i.incidence_type + '</td><td>' + i.status + '</td><td>' + (i.notes || '') + '</td></tr>';
+        }).join('');
+      });
+  }
+
+  document.getElementById('form-my-incidence')?.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-my-inc');
+    btn.disabled = true;
+    const fd = new FormData(this);
+    if (csrfInput) fd.append('<?= csrf_token() ?>', csrfInput.value);
+    fetch('<?= route_to('hr.my_incidences.request') ?>', {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      body: fd
+    }).then(function (r) {
+      const h = r.headers.get('<?= csrf_header() ?>');
+      if (h && csrfInput) csrfInput.value = h;
+      return r.json();
+    }).then(function (data) {
+      btn.disabled = false;
+      if (data.csrf && csrfInput) csrfInput.value = data.csrf;
+      if (typeof notifyShow === 'function') notifyShow(data.message, data.success ? 'success' : 'danger');
+      if (data.success) {
+        e.target.reset();
+        loadMyInc();
+        loadMine();
+      }
+    }).catch(function () { btn.disabled = false; });
+  });
+
+  loadMyInc();
+})();
+<?php endif; ?>
 </script>
 <?= $this->endSection() ?>

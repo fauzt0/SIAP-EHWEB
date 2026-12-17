@@ -15,7 +15,7 @@ class OrgCompanyModel extends Model
     protected $protectFields    = true;
     protected $allowedFields    = [
         'commercial_name', 'legal_name', 'tax_id', 'logo_path', 'favicon_path',
-        'primary_email', 'primary_phone', 'website_url',
+        'primary_email', 'primary_phone', 'website_url', 'attendance_mode',
     ];
 
     protected $useTimestamps = true;
@@ -48,6 +48,10 @@ class OrgCompanyModel extends Model
         'website_url' => [
             'label' => 'Sitio Web',
             'rules' => 'permit_empty|valid_url_strict|max_length[255]',
+        ],
+        'attendance_mode' => [
+            'label' => 'Modo de asistencia',
+            'rules' => 'permit_empty|in_list[manual,login]',
         ],
     ];
 

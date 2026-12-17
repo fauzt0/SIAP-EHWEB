@@ -146,6 +146,9 @@ $this->endSection(); ?>
                     <a href="<?= route_to('hr.contracts.templates.index') ?>" class="btn btn-light btn-lg me-2">
                       <i data-lucide="file-text"></i> Plantillas
                     </a>
+                    <a href="<?= route_to('hr.incidences.index') ?>" class="btn btn-outline-danger btn-lg me-2">
+                      <i data-lucide="alert-triangle"></i> Incidencias
+                    </a>
                     <button type="button" class="btn btn-warning btn-lg me-2 position-relative" onclick="openGlobalVacationsModal()">
                       <i data-lucide="umbrella"></i> Vacaciones
                       <?php if (!empty($response['stats']['pending_vac'])): ?>

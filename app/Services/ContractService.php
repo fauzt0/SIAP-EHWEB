@@ -290,6 +290,12 @@ class ContractService
             'mensual'    => 'Mensual',
             'catorcenal' => 'Catorcenal',
         ];
+        $payMethodLabels = [
+            'transferencia' => 'transferencia bancaria',
+            'efectivo'      => 'efectivo',
+            'cheque'        => 'cheque',
+            'tarjeta'       => 'tarjeta de nómina',
+        ];
 
         $vars = [
             '{{nombre_trabajador}}'    => trim(($worker->first_name ?? '') . ' ' . ($worker->last_name ?? '')),
@@ -309,6 +315,8 @@ class ContractService
             '{{fecha_ingreso}}'        => ! empty($employment->hiring_date) ? date('d/m/Y', strtotime($employment->hiring_date)) : '',
             '{{fecha_actual}}'         => date('d/m/Y'),
             '{{dias_pago}}'            => $payrollLabels[$employment->payroll_type ?? ''] ?? ($employment->payroll_type ?? ''),
+            '{{metodo_pago}}'          => $payMethodLabels[$employment->payment_method ?? ''] ?? ($employment->payment_method ?? 'transferencia bancaria'),
+            '{{ciudad}}'               => $branchProfile['city'] ?: ($branchProfile['branch_name'] ?: 'la circunscripción de las partes'),
             '{{horario}}'              => $scheduleInfo['label'],
             '{{horas_semanales}}'      => $scheduleInfo['weekly_hours'],
             '{{nombre_empresa}}'       => $branchProfile['legal_name'] ?: $branchProfile['commercial_name'],
@@ -343,6 +351,7 @@ class ContractService
             'legal_name'      => $company->legal_name ?? $company->commercial_name ?? '',
             'tax_id'          => $company->tax_id ?? '',
             'address'         => '',
+            'city'            => '',
             'phone'           => $company->primary_phone ?? '',
             'email'           => $company->primary_email ?? '',
             'logo_path'       => $company->logo_path ?? null,
@@ -364,6 +373,7 @@ class ContractService
             'legal_name'      => $fiscal->legal_name ?: $fiscal->commercial_name,
             'tax_id'          => $fiscal->tax_id ?? $defaults['tax_id'],
             'address'         => $fiscal->address ?? $defaults['address'],
+            'city'            => $fiscal->city ?? $fiscal->municipality ?? '',
             'phone'           => $fiscal->phone ?? $defaults['phone'],
             'email'           => $fiscal->email ?? $defaults['email'],
             'logo_path'       => $fiscal->logo_path ?: $defaults['logo_path'],
@@ -494,25 +504,32 @@ class ContractService
     {
         $logoHtml = '';
         $logoPath = $this->resolveLogoPathForContext($profileId, $templateId, $contractId);
-        if ($logoPath) {
-            $logoHtml = '<div style="text-align: right; margin-bottom: 20px;">
-                            <img src="file://' . $logoPath . '" style="max-height: 80px;" alt="Logo">
-                         </div>';
-        }
+        $company     = (new OrgCompanyModel())->getProfile();
+        $companyName = $company
+            ? (string) ($company->commercial_name ?: ($company->legal_name ?? ''))
+            : '';
+        $logoImg = $logoPath
+            ? '<img src="file://' . $logoPath . '" style="max-height: 56px; max-width: 180px;" alt="Logo">'
+            : '';
+        $logoHtml = '<table width="100%" style="margin-bottom: 8px; border-bottom: 1px solid #d6e4f0;"><tr>'
+            . '<td style="vertical-align: middle; font-size: 11pt; color: #0d3b66; font-weight: bold;">'
+            . esc($companyName) . '</td>'
+            . '<td style="text-align: right; vertical-align: middle;">' . $logoImg . '</td>'
+            . '</tr></table>';
 
         $footerHtml = $this->resolveFooterHtml($templateId);
 
         return '
         <style>
-            body { font-family: "Helvetica", "Arial", sans-serif; font-size: 11pt; color: #2c3e50; line-height: 1.6; text-align: justify; }
-            h2, h3 { color: #1a5276; margin-top: 15px; margin-bottom: 10px; }
-            h2 { text-align: center; font-size: 16pt; text-transform: uppercase; border-bottom: 2px solid #3498db; padding-bottom: 5px; }
-            h3 { font-size: 13pt; }
-            p { margin-bottom: 12px; }
-            strong { color: #111; }
-            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+            body { font-family: "DejaVu Sans", "Helvetica", "Arial", sans-serif; font-size: 10.5pt; color: #1c2833; line-height: 1.55; text-align: justify; }
+            h2 { text-align: center; font-size: 15pt; letter-spacing: 0.08em; text-transform: uppercase; color: #0d3b66; border-bottom: 3px solid #1b6ca8; padding-bottom: 8px; margin: 8px 0 18px; }
+            h3 { font-size: 11.5pt; color: #1b6ca8; margin: 16px 0 8px; border-left: 4px solid #1b6ca8; padding-left: 8px; }
+            p { margin-bottom: 10px; }
+            strong { color: #0b1f33; }
+            table { width: 100%; border-collapse: collapse; margin-top: 28px; }
+            td { font-size: 10pt; }
         </style>
-        ' . $logoHtml . '<div style="padding: 0 15px;">' . $bodyContent . '</div>' . $footerHtml;
+        ' . $logoHtml . '<div style="padding: 8px 18px 4px;">' . $bodyContent . '</div>' . $footerHtml;
     }
 
     protected function resolveLogoPath(int $contractId): ?string

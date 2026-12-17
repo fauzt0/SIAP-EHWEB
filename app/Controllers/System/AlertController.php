@@ -499,18 +499,28 @@ class AlertController extends BaseController
     private function _detectWorkersMissingDocuments(): array
     {
         $db   = db_connect();
+        $requiredSql = $db->fieldExists('is_required', 'hr_cat_document_types')
+            ? 'AND dt.is_required = 1'
+            : '';
+
         $rows = $db->query("
-            SELECT hp.id, hp.first_name, hp.last_name, COUNT(dt.id) AS missing_types
+            SELECT hp.id,
+                   COALESCE(users.first_name, hp.first_name) AS first_name,
+                   COALESCE(users.last_name, hp.last_name) AS last_name,
+                   COUNT(dt.id) AS missing_types,
+                   GROUP_CONCAT(dt.name ORDER BY dt.name SEPARATOR ', ') AS missing_names
             FROM hr_profiles hp
             INNER JOIN hr_employment_data hed ON hed.profile_id = hp.id AND hed.status = 'active'
+            LEFT JOIN users ON users.id = hp.user_id
             CROSS JOIN hr_cat_document_types dt
             LEFT JOIN hr_documents hd ON hd.profile_id = hp.id
                 AND hd.document_type_id = dt.id
                 AND hd.deleted_at IS NULL
             WHERE hp.deleted_at IS NULL
               AND dt.deleted_at IS NULL
+              {$requiredSql}
               AND hd.id IS NULL
-            GROUP BY hp.id, hp.first_name, hp.last_name
+            GROUP BY hp.id, COALESCE(users.first_name, hp.first_name), COALESCE(users.last_name, hp.last_name)
             HAVING missing_types > 0
             ORDER BY missing_types DESC
             LIMIT 10
@@ -519,11 +529,14 @@ class AlertController extends BaseController
         $alerts = [];
         foreach ($rows as $row) {
             $name = trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
+            if ($name === '') {
+                $name = 'Trabajador #' . (int) $row->id;
+            }
             $alerts[] = $this->_buildAutoAlert([
                 'type'       => 'danger',
                 'icon'       => 'fa-folder-open',
-                'title'      => 'Expediente incompleto',
-                'message'    => $name . ' — Faltan ' . (int) $row->missing_types . ' tipo(s) de documento',
+                'title'      => 'Documentos faltantes: ' . $name,
+                'message'    => 'Faltan ' . (int) $row->missing_types . ': ' . (string) $row->missing_names,
                 'module'     => 'RH',
                 'target_url' => route_to('hr.worker.edit', $row->id),
             ]);
@@ -609,7 +622,7 @@ class AlertController extends BaseController
     private function _detectPendingVacationRequests(): array
     {
         $db    = db_connect();
-        $count = $db->table('hr_vacation_requests')
+        $count = $db->table('hr_vacations')
             ->where('status', 'pendiente')
             ->where('deleted_at', null)
             ->countAllResults();

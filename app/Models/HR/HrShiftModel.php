@@ -40,4 +40,17 @@ class HrShiftModel extends Model
             'required' => 'Debe seleccionar al menos un día laboral.',
         ],
     ];
+
+    /**
+     * Turno oficina L-V 10:00-19:00 (migración 2026-12-17-150000).
+     */
+    public function getDefaultOfficeShiftId(): ?int
+    {
+        $row = $this->where('start_time', '10:00:00')
+            ->where('end_time', '19:00:00')
+            ->where('work_days', '1,2,3,4,5')
+            ->first();
+
+        return $row ? (int) $row->id : null;
+    }
 }

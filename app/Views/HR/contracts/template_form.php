@@ -73,6 +73,11 @@
                                     <span class="badge bg-secondary variable-badge" data-var="{{nombre_comercial}}">Nombre Comercial</span>
                                     <span class="badge bg-secondary variable-badge" data-var="{{telefono_patron}}">Teléfono Patrón</span>
                                     <span class="badge bg-secondary variable-badge" data-var="{{email_patron}}">Email Patrón</span>
+                                    <span class="badge bg-secondary variable-badge" data-var="{{nombre_representante}}">Representante legal</span>
+                                    <span class="badge bg-secondary variable-badge" data-var="{{fecha_nacimiento}}">Fecha de nacimiento</span>
+                                    <span class="badge bg-secondary variable-badge" data-var="{{metodo_pago}}">Método de pago</span>
+                                    <span class="badge bg-secondary variable-badge" data-var="{{ciudad}}">Ciudad / jurisdicción</span>
+                                    <span class="badge bg-secondary variable-badge" data-var="{{fecha_actual}}">Fecha actual</span>
                                 </div>
                                 <div class="mt-2 pt-2 border-top">
                                     <button type="button" class="btn btn-sm btn-outline-dark"

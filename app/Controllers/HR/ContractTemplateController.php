@@ -4,6 +4,7 @@ namespace App\Controllers\HR;
 
 use App\Controllers\BaseController;
 use App\Models\HR\ContractTemplateModel;
+use App\Models\Users\UserActivityLogsModel;
 use App\Libraries\Breadcrumb;
 
 class ContractTemplateController extends BaseController
@@ -134,20 +135,33 @@ class ContractTemplateController extends BaseController
 
         if ($id) {
             $this->templateModel->update($id, $data);
-            $msg = 'Plantilla actualizada correctamente.';
+            $savedId = (int) $id;
+            $msg     = 'Plantilla actualizada correctamente.';
+            $logType = 'update_contract_template';
+            $logVerb = 'Actualizó';
         } else {
             $this->templateModel->insert($data);
-            $msg = 'Plantilla creada correctamente.';
+            $savedId = (int) $this->templateModel->getInsertID();
+            $msg     = 'Plantilla creada correctamente.';
+            $logType = 'create_contract_template';
+            $logVerb = 'Creó';
         }
 
         if ($this->templateModel->errors()) {
             $this->setOutputError('Error de validación al guardar.', $this->templateModel->errors());
+            $this->outputData['csrf'] = csrf_hash();
             return $this->response->setJSON($this->outputData);
         }
+
+        (new UserActivityLogsModel())->logActivity(
+            $logType,
+            $logVerb . ' plantilla de contrato: ' . ($data['name'] ?? '') . ' (ID: ' . $savedId . ')'
+        );
 
         session()->setFlashdata('success', $msg);
         $this->setOutputSuccess($msg);
         $this->outputData['redirect'] = route_to('hr.contracts.templates.index');
+        $this->outputData['csrf']     = csrf_hash();
 
         return $this->response->setJSON($this->outputData);
     }
@@ -161,12 +175,20 @@ class ContractTemplateController extends BaseController
             throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
         }
 
+        $template = $this->templateModel->find($id);
+        $name     = $template->name ?? 'sin nombre';
+
         if ($this->templateModel->delete($id)) {
+            (new UserActivityLogsModel())->logActivity(
+                'delete_contract_template',
+                'Eliminó plantilla de contrato: ' . $name . ' (ID: ' . (int) $id . ')'
+            );
             $this->setOutputSuccess('Plantilla eliminada correctamente.');
         } else {
             $this->setOutputError('No se pudo eliminar la plantilla.');
         }
 
+        $this->outputData['csrf'] = csrf_hash();
         return $this->response->setJSON($this->outputData);
     }
 

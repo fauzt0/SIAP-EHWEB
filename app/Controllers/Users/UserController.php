@@ -996,11 +996,14 @@ class UserController extends RoleController
 
     $this->setPageTittleAhead('Mi Perfil', 'Configuración de Perfil');
     $this->viewData['breadcrumb'] = $this->breadcrumb->getBreadCrumbHtml(['Mi Perfil' => '']);
+    $hrProfile = (new \App\Models\HR\HrProfileModel())->where('user_id', (int) $user->id)->first();
+
     $this->viewData['response'] = [
-      'user'      => $user,
-      'role'      => $role,
-      'avatarUrl' => $avatarUrl,
-      'contacts'  => $contacts,
+      'user'           => $user,
+      'role'           => $role,
+      'avatarUrl'      => $avatarUrl,
+      'contacts'       => $contacts,
+      'has_hr_profile' => $hrProfile !== null,
     ];
 
     return $this->renderLayout('Layouts/user_loggedin_layout', 'Users/user_profile');

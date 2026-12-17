@@ -56,6 +56,18 @@
                                         <input type="url" class="form-control" id="website_url" name="website_url" 
                                             value="<?= !empty($response['company']) ? esc($response['company']->website_url) : '' ?>" placeholder="https://">
                                     </div>
+                                    <?php $attMode = $response['company']->attendance_mode ?? 'manual'; ?>
+                                    <div class="mb-3">
+                                        <label class="form-label d-block">Asistencia (reloj checador)</label>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="attendance_mode" id="att-manual" value="manual" <?= $attMode !== 'login' ? 'checked' : '' ?>>
+                                            <label class="form-check-label" for="att-manual">Manual — el trabajador marca entrada/salida con el ícono de reloj</label>
+                                        </div>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="attendance_mode" id="att-login" value="login" <?= $attMode === 'login' ? 'checked' : '' ?>>
+                                            <label class="form-check-label" for="att-login">Automática — primer login del día = entrada; logout = salida</label>
+                                        </div>
+                                    </div>
                                 </div>
                                 <div class="col-md-4">
                                     <div class="text-center">

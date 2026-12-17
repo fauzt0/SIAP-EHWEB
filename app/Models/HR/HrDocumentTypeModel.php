@@ -12,7 +12,7 @@ class HrDocumentTypeModel extends Model
     protected $returnType       = 'object';
     protected $useSoftDeletes   = true;
     protected $protectFields    = true;
-    protected $allowedFields    = ['name', 'description'];
+    protected $allowedFields    = ['name', 'description', 'is_required'];
 
     protected $useTimestamps = true;
     protected $dateFormat    = 'datetime';

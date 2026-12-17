@@ -208,6 +208,13 @@ class WorkerController extends BaseHrController
             }
         }
 
+        $docModel = new \App\Models\HR\HrDocumentModel();
+        $documents = $docModel->select('hr_documents.*, hr_cat_document_types.name as type_name')
+            ->join('hr_cat_document_types', 'hr_cat_document_types.id = hr_documents.document_type_id', 'left')
+            ->where('hr_documents.profile_id', $profileId)
+            ->findAll();
+        $missingDocuments = (new \App\Models\HR\HrDocumentModel())->getMissingRequiredTypes($profileId);
+
         $this->setOutputSuccess('Datos del trabajador cargados');
         $this->outputData['response'] = [
             'profile_id' => $profileId,
@@ -251,11 +258,8 @@ class WorkerController extends BaseHrController
             'daily_salary'       => $employment->daily_salary ?? null,
             'hiring_date'        => $employment->hiring_date ?? null,
             'status'             => $employment->status ?? 'active',
-            // Expediente digital
-            'documents'          => (new \App\Models\HR\HrDocumentModel())->select('hr_documents.*, hr_cat_document_types.name as type_name')
-                                    ->join('hr_cat_document_types', 'hr_cat_document_types.id = hr_documents.document_type_id', 'left')
-                                    ->where('profile_id', $profileId)
-                                    ->findAll(),
+            'documents'          => $documents,
+            'missing_documents'  => $missingDocuments,
             // Historial de contratos
             'contracts'          => (new \App\Models\HR\WorkerContractModel())->getHistoryByProfile($profileId),
             'contracts_count'    => (new \App\Models\HR\WorkerContractModel())->where('profile_id', $profileId)->countAllResults(),
@@ -274,15 +278,12 @@ class WorkerController extends BaseHrController
                                     ->findAll(),
             'incidences_count'   => (new \App\Models\HR\HrIncidenceModel())
                                     ->where('profile_id', $profileId)
-                                    ->where('status !=', 'rechazada')
+                                    ->where('status !=', 'rechazado')
                                     ->countAllResults(),
             // Vacaciones (Fase 2 - Placeholder hasta Sprint 3)
             'vacation_balance'   => 0,
             'vacation_earned'    => 0,
-            'vacation_taken'     => (new \App\Models\HR\HrVacationRequestModel())
-                                    ->where('profile_id', $profileId)
-                                    ->where('status', 'aprobado')
-                                    ->first()->days_requested ?? 0,
+            'vacation_taken'     => (new \App\Models\HR\HrVacationModel())->getTotalDaysTaken($profileId),
         ];
 
         return $this->response->setJSON($this->outputData);
@@ -419,6 +420,9 @@ class WorkerController extends BaseHrController
 
         // Asignar horario si se proporcionó
         $shiftId = $this->request->getPost('shift_id') ? (int) $this->request->getPost('shift_id') : null;
+        if (! $shiftId) {
+            $shiftId = (new \App\Models\HR\HrShiftModel())->getDefaultOfficeShiftId();
+        }
         $scheduleStart = $this->request->getPost('schedule_start_date') ?: $employmentData['hiring_date'] ?? date('Y-m-d');
         if ($shiftId) {
             (new \App\Models\HR\HrWorkerScheduleModel())->assignSchedule($newProfileId, $shiftId, $scheduleStart);
@@ -652,12 +656,18 @@ class WorkerController extends BaseHrController
                 $targetDir = WRITEPATH . 'uploads/hr/documents/' . $profileId;
                 
                 if ($file->move($targetDir, $newName)) {
-                    $docModel->insert([
+                    $docId = $docModel->insert([
                         'profile_id'       => $profileId,
                         'document_type_id' => !empty($typeIds[$index]) ? (int)$typeIds[$index] : null,
                         'file_path'        => 'hr/documents/' . $profileId . '/' . $newName,
                         'notes'            => !empty($notes[$index]) ? $notes[$index] : null,
                     ]);
+                    if ($docId) {
+                        $this->activityLogModel->logActivity(
+                            'upload_worker_document',
+                            'Subió documento ID ' . (int) $docId . ' al perfil ' . $profileId
+                        );
+                    }
                 }
             }
         }

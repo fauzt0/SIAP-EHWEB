@@ -37,4 +37,29 @@ class HrDocumentModel extends Model
     protected $validationMessages   = [];
     protected $skipValidation       = false;
     protected $cleanValidationRules = true;
+
+    /**
+     * Tipos de expediente requeridos sin archivo vigente.
+     *
+     * @return list<object{id:int,name:string}>
+     */
+    public function getMissingRequiredTypes(int $profileId): array
+    {
+        $hasRequired = $this->db->fieldExists('is_required', 'hr_cat_document_types');
+        $requiredSql = $hasRequired ? 'AND dt.is_required = 1' : '';
+
+        return $this->db->query(
+            "SELECT dt.id, dt.name
+             FROM hr_cat_document_types dt
+             LEFT JOIN hr_documents hd
+                ON hd.document_type_id = dt.id
+               AND hd.profile_id = ?
+               AND hd.deleted_at IS NULL
+             WHERE dt.deleted_at IS NULL
+               {$requiredSql}
+               AND hd.id IS NULL
+             ORDER BY dt.name ASC",
+            [$profileId]
+        )->getResult();
+    }
 }

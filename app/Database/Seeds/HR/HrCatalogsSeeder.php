@@ -108,12 +108,14 @@ class HrCatalogsSeeder extends Seeder
 
         // 4. Tipos de Documento (Extras por defecto)
         $docTypes = [
-            ['name' => 'Identificación Oficial', 'description' => 'INE, Pasaporte o Cédula Profesional.'],
-            ['name' => 'CURP', 'description' => 'Clave Única de Registro de Población.'],
-            ['name' => 'RFC', 'description' => 'Cédula de Identificación Fiscal.'],
-            ['name' => 'NSS', 'description' => 'Número de Seguridad Social.'],
-            ['name' => 'Comprobante de Domicilio', 'description' => 'Luz, Agua o Teléfono.'],
-            ['name' => 'Contrato Firmado', 'description' => 'Copia del contrato laboral vigente.'],
+            ['name' => 'Identificación Oficial', 'description' => 'INE, Pasaporte o Cédula Profesional.', 'is_required' => 1],
+            ['name' => 'INE', 'description' => 'Credencial para votar vigente (frente y reverso).', 'is_required' => 1],
+            ['name' => 'CURP', 'description' => 'Clave Única de Registro de Población.', 'is_required' => 1],
+            ['name' => 'RFC', 'description' => 'Cédula de Identificación Fiscal / CSF.', 'is_required' => 1],
+            ['name' => 'NSS', 'description' => 'Número de Seguridad Social.', 'is_required' => 1],
+            ['name' => 'Acta de Nacimiento', 'description' => 'Acta de nacimiento (formato reciente).', 'is_required' => 1],
+            ['name' => 'Comprobante de Domicilio', 'description' => 'Luz, agua, teléfono o predial (máx. 3 meses).', 'is_required' => 1],
+            ['name' => 'Contrato Firmado', 'description' => 'Copia del contrato laboral vigente.', 'is_required' => 1],
         ];
 
         $docTypes = array_map(function($t) {

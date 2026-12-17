@@ -33,6 +33,7 @@ class AgentCloudBootstrapSeeder extends Seeder
         $this->call(UserSeeder::class);
         $this->call(AgentCloudErpDemoSeeder::class);
         $this->call(PluginDemoPermissionsSeeder::class);
+        $this->call(\App\Database\Seeds\HR\HrDefaultScheduleSeeder::class);
 
         echo "AgentCloudBootstrap: terminado.\n";
     }

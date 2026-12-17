@@ -2,6 +2,9 @@
 
 namespace App\Controllers\HR;
 
+use CodeIgniter\Exceptions\PageNotFoundException;
+use CodeIgniter\HTTP\ResponseInterface;
+
 class WorkerDocumentController extends BaseHrController
 {
     /**
@@ -13,59 +16,112 @@ class WorkerDocumentController extends BaseHrController
         $document = $docModel->find($documentId);
 
         if (!$document) {
-            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Documento no encontrado.');
+            throw PageNotFoundException::forPageNotFound('Documento no encontrado.');
         }
 
-        $filePath = WRITEPATH . 'uploads/' . $document->file_path;
+        $filePath = $this->resolveStoredFile((string) $document->file_path);
+        if ($filePath === null) {
+            $safePath = esc((string) $document->file_path);
 
-        if (!file_exists($filePath)) {
-            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('El archivo físico no existe.');
+            return $this->response
+                ->setStatusCode(404)
+                ->setHeader('Content-Type', 'text/html; charset=UTF-8')
+                ->setBody(
+                    '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Archivo no disponible</title></head><body>'
+                    . '<p>El archivo del expediente no está en el servidor (ruta: '
+                    . $safePath
+                    . '). Vuelve a subirlo desde el expediente del trabajador.</p></body></html>'
+                );
         }
 
-        $mimeType = mime_content_type($filePath);
+        $mimeType = mime_content_type($filePath) ?: 'application/octet-stream';
         $action   = $this->request->getGet('action') === 'view' ? 'inline' : 'attachment';
+        $name     = basename($filePath);
 
-        return $this->response->download($filePath, null)
-            ->setFileName(basename($document->file_path))
+        return $this->response
             ->setHeader('Content-Type', $mimeType)
-            ->setHeader('Content-Disposition', $action . '; filename="' . basename($document->file_path) . '"');
+            ->setHeader('Content-Disposition', $action . '; filename="' . $name . '"')
+            ->setBody((string) file_get_contents($filePath));
     }
 
-    /**
-     * Elimina un documento (Soft Delete)
-     */
-    public function deleteDocument(int $documentId)
+    private function resolveStoredFile(string $relative): ?string
     {
-        $docModel = new \App\Models\HR\HrDocumentModel();
-        if ($docModel->delete($documentId)) {
-            return $this->response->setJSON(['success' => true, 'message' => 'Documento eliminado correctamente.']);
+        $rel = ltrim($relative, '/');
+        $candidates = [
+            WRITEPATH . 'uploads/' . $rel,
+            WRITEPATH . $rel,
+            FCPATH . $rel,
+            FCPATH . 'uploads/' . $rel,
+        ];
+        foreach ($candidates as $path) {
+            if (is_file($path)) {
+                return $path;
+            }
         }
-        return $this->response->setJSON(['success' => false, 'message' => 'No se pudo eliminar el documento.']);
+
+        return null;
     }
 
-    /**
-     * Restaura un documento eliminado
-     */
-    public function restoreDocument(int $documentId)
+    public function deleteDocument(int $documentId): ResponseInterface
     {
+        $this->assertAjaxPost();
+
         $docModel = new \App\Models\HR\HrDocumentModel();
-        // Se requiere withDeleted() para actualizar un registro ya eliminado
-        if ($docModel->withDeleted()->update($documentId, ['deleted_at' => null])) {
-            return $this->response->setJSON(['success' => true, 'message' => 'Documento restaurado correctamente.']);
+        $document = $docModel->find($documentId);
+        if (! $document) {
+            $this->setOutputError('Documento no encontrado.');
+            return $this->jsonWithCsrf($this->outputData);
         }
-        return $this->response->setJSON(['success' => false, 'message' => 'No se pudo restaurar el documento.']);
+
+        if (! $docModel->delete($documentId)) {
+            $this->setOutputError('No se pudo eliminar el documento.');
+            return $this->jsonWithCsrf($this->outputData);
+        }
+
+        $this->activityLogModel->logActivity(
+            'delete_worker_document',
+            'Eliminó documento ID ' . $documentId . ' del perfil ' . (int) $document->profile_id
+        );
+        $this->setOutputSuccess('Documento eliminado correctamente.');
+
+        return $this->jsonWithCsrf($this->outputData);
     }
 
-    /**
-     * Actualiza un documento (Metadatos y/o reemplazo de archivo)
-     */
-    public function updateDocument(int $documentId)
+    public function restoreDocument(int $documentId): ResponseInterface
     {
+        $this->assertAjaxPost();
+
+        $docModel = new \App\Models\HR\HrDocumentModel();
+        $document = $docModel->withDeleted()->find($documentId);
+        if (! $document) {
+            $this->setOutputError('Documento no encontrado.');
+            return $this->jsonWithCsrf($this->outputData);
+        }
+
+        if (! $docModel->withDeleted()->update($documentId, ['deleted_at' => null])) {
+            $this->setOutputError('No se pudo restaurar el documento.');
+            return $this->jsonWithCsrf($this->outputData);
+        }
+
+        $this->activityLogModel->logActivity(
+            'restore_worker_document',
+            'Restauró documento ID ' . $documentId . ' del perfil ' . (int) $document->profile_id
+        );
+        $this->setOutputSuccess('Documento restaurado correctamente.');
+
+        return $this->jsonWithCsrf($this->outputData);
+    }
+
+    public function updateDocument(int $documentId): ResponseInterface
+    {
+        $this->assertAjaxPost();
+
         $docModel = new \App\Models\HR\HrDocumentModel();
         $oldDoc   = $docModel->find($documentId);
 
-        if (!$oldDoc) {
-            return $this->response->setJSON(['success' => false, 'message' => 'Documento no encontrado.']);
+        if (! $oldDoc) {
+            $this->setOutputError('Documento no encontrado.');
+            return $this->jsonWithCsrf($this->outputData);
         }
 
         $data = [
@@ -73,85 +129,92 @@ class WorkerDocumentController extends BaseHrController
             'notes'            => $this->request->getPost('notes'),
         ];
 
-        // Manejo de reemplazo de archivo
         $newFile = $this->request->getFile('document_file');
-        if ($newFile && $newFile->isValid() && !$newFile->hasMoved()) {
+        if ($newFile && $newFile->isValid() && ! $newFile->hasMoved()) {
             $uploadPath = WRITEPATH . 'uploads/hr/documents/' . $oldDoc->profile_id;
-            
-            // Asegurar que el directorio existe
-            if (!is_dir($uploadPath)) {
-                mkdir($uploadPath, 0777, true);
+            if (! is_dir($uploadPath)) {
+                mkdir($uploadPath, 0755, true);
             }
 
-            // Generar nombre y mover
             $newName = $newFile->getRandomName();
             $newFile->move($uploadPath, $newName);
-            
             $data['file_path'] = 'hr/documents/' . $oldDoc->profile_id . '/' . $newName;
 
-            // ELIMINAR FÍSICAMENTE EL ARCHIVO ANTERIOR PARA AHORRAR ESPACIO
             $oldFullPath = WRITEPATH . 'uploads/' . $oldDoc->file_path;
             if (file_exists($oldFullPath) && is_file($oldFullPath)) {
                 unlink($oldFullPath);
             }
         }
 
-        if ($docModel->update($documentId, $data)) {
-            return $this->response->setJSON(['success' => true, 'message' => 'Documento actualizado correctamente.']);
-        }
-        return $this->response->setJSON(['success' => false, 'message' => 'No se pudo actualizar el documento.']);
-    }
-    
-    /**
-     * Agrega un documento individual vía AJAX (solo en edición)
-     */
-    public function addDocumentAjax(int $profileId)
-    {
-        if (!$this->request->isAJAX() || !$this->request->is('post')) {
-            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Petición denegada.']);
+        if (! $docModel->update($documentId, $data)) {
+            $this->setOutputError('No se pudo actualizar el documento.');
+            return $this->jsonWithCsrf($this->outputData);
         }
 
+        $this->activityLogModel->logActivity(
+            'update_worker_document',
+            'Actualizó documento ID ' . $documentId . ' del perfil ' . (int) $oldDoc->profile_id
+        );
+        $this->setOutputSuccess('Documento actualizado correctamente.');
+
+        return $this->jsonWithCsrf($this->outputData);
+    }
+
+    public function addDocumentAjax(int $profileId): ResponseInterface
+    {
+        $this->assertAjaxPost();
+
         $file = $this->request->getFile('document_file');
-        if (!$file || !$file->isValid()) {
-            return $this->response->setJSON(['success' => false, 'message' => 'Archivo no válido.']);
+        if (! $file || ! $file->isValid()) {
+            $this->setOutputError('Archivo no válido.');
+            return $this->jsonWithCsrf($this->outputData);
         }
 
         $typeId = $this->request->getPost('document_type_id');
         $notes  = $this->request->getPost('notes');
-
         $uploadPath = WRITEPATH . 'uploads/hr/documents/' . $profileId;
 
-        // Asegurar que el directorio existe
-        if (!is_dir($uploadPath)) {
-            mkdir($uploadPath, 0777, true);
+        if (! is_dir($uploadPath)) {
+            mkdir($uploadPath, 0755, true);
         }
 
         $newName = $file->getRandomName();
-        
-        if ($file->move($uploadPath, $newName)) {
-            $docModel = new \App\Models\HR\HrDocumentModel();
-            $docId = $docModel->insert([
-                'profile_id'       => $profileId,
-                'document_type_id' => !empty($typeId) ? (int)$typeId : null,
-                'file_path'        => 'hr/documents/' . $profileId . '/' . $newName,
-                'notes'            => $notes,
-            ]);
-
-            $typeModel = new \App\Models\HR\HrDocumentTypeModel();
-            $typeName = $typeModel->find($typeId)->name ?? 'Otro';
-
-            return $this->response->setJSON([
-                'success' => true, 
-                'message' => 'Documento subido correctamente.',
-                'doc' => [
-                    'id' => $docId,
-                    'type_name' => $typeName,
-                    'notes' => $notes,
-                    'created_at' => date('Y-m-d H:i:s'),
-                ]
-            ]);
+        if (! $file->move($uploadPath, $newName)) {
+            $this->setOutputError('Error al mover el archivo físico.');
+            return $this->jsonWithCsrf($this->outputData);
         }
 
-        return $this->response->setJSON(['success' => false, 'message' => 'Error al mover el archivo físico.']);
+        $relative = 'hr/documents/' . $profileId . '/' . $newName;
+        $docModel = new \App\Models\HR\HrDocumentModel();
+        $docId    = $docModel->insert([
+            'profile_id'       => $profileId,
+            'document_type_id' => ! empty($typeId) ? (int) $typeId : null,
+            'file_path'        => $relative,
+            'notes'            => $notes,
+        ]);
+
+        if (! $docId) {
+            $this->setOutputError('No se pudo guardar el documento.');
+            return $this->jsonWithCsrf($this->outputData);
+        }
+
+        $typeModel = new \App\Models\HR\HrDocumentTypeModel();
+        $typeName  = $typeModel->find($typeId)->name ?? 'Otro';
+
+        $this->activityLogModel->logActivity(
+            'upload_worker_document',
+            'Subió documento ID ' . (int) $docId . ' (' . $typeName . ') al perfil ' . $profileId
+        );
+
+        $this->setOutputSuccess('Documento subido correctamente.');
+        $this->outputData['document'] = [
+            'id'        => (int) $docId,
+            'type_name' => $typeName,
+            'notes'     => $notes,
+            'file_path' => $relative,
+            'created_at'=> date('Y-m-d H:i:s'),
+        ];
+
+        return $this->jsonWithCsrf($this->outputData);
     }
 }

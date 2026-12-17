@@ -87,6 +87,11 @@
                 <i class="fas fa-fw fa-user-clock me-1"></i> Asistencia
               </a>
             </li>
+            <li class="sidebar-item <?= url_is('nat/hr/incidences*') ? 'active' : '' ?>">
+              <a class="sidebar-link" href="<?= route_to('hr.incidences.index') ?>">
+                <i class="fas fa-fw fa-exclamation-triangle me-1"></i> Incidencias
+              </a>
+            </li>
           </ul>
         </li>
       <?php endif; ?>

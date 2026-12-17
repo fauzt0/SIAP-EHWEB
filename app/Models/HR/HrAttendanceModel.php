@@ -25,6 +25,16 @@ class HrAttendanceModel extends Model
         'source_in',
         'source_out',
         'notes',
+        'ip_in',
+        'ip_out',
+        'user_agent_in',
+        'user_agent_out',
+        'device_label',
+        'timezone',
+        'lat_in',
+        'lng_in',
+        'lat_out',
+        'lng_out',
     ];
 
     protected $useTimestamps = true;
@@ -161,10 +171,117 @@ class HrAttendanceModel extends Model
             return false;
         }
 
-        return (bool) $this->update((int) $row['id'], [
+        $this->skipValidation(true);
+        $ok = (bool) $this->update((int) $row['id'], [
             'check_out_at' => date('Y-m-d H:i:s'),
             'source_out'   => 'logout',
         ]);
+        $this->skipValidation(false);
+
+        return $ok;
+    }
+
+    public function todaysRowForUser(int $userId): ?array
+    {
+        if ($userId < 1 || ! $this->db->tableExists($this->table)) {
+            return null;
+        }
+
+        return $this->where('user_id', $userId)
+            ->where('work_date', date('Y-m-d'))
+            ->first() ?: null;
+    }
+
+    /**
+     * Marca entrada/salida manual (reloj).
+     *
+     * @param array{ip?:string,user_agent?:string,lat?:?float,lng?:?float,timezone?:string} $meta
+     * @return array{ok:bool,message:string,row:?array}
+     */
+    public function punch(int $userId, string $action, array $meta = []): array
+    {
+        if ($userId < 1) {
+            return ['ok' => false, 'message' => 'Usuario inválido.', 'row' => null];
+        }
+
+        $today = date('Y-m-d');
+        $now   = date('Y-m-d H:i:s');
+        $row   = $this->todaysRowForUser($userId);
+        $ua    = substr((string) ($meta['user_agent'] ?? ''), 0, 255);
+        $ip    = substr((string) ($meta['ip'] ?? ''), 0, 45);
+        $tz    = substr((string) ($meta['timezone'] ?? ''), 0, 64);
+        $lat   = isset($meta['lat']) && $meta['lat'] !== '' ? (float) $meta['lat'] : null;
+        $lng   = isset($meta['lng']) && $meta['lng'] !== '' ? (float) $meta['lng'] : null;
+        $device = $this->labelFromUserAgent($ua);
+
+        if ($action === 'in') {
+            if ($row && empty($row['check_out_at'])) {
+                return ['ok' => false, 'message' => 'Ya hay una jornada abierta hoy.', 'row' => $row];
+            }
+            if ($row && ! empty($row['check_out_at'])) {
+                return ['ok' => false, 'message' => 'Hoy ya se registró entrada y salida.', 'row' => $row];
+            }
+
+            $id = $this->insert([
+                'user_id'       => $userId,
+                'hr_profile_id' => $this->profileIdForUser($userId),
+                'work_date'     => $today,
+                'check_in_at'   => $now,
+                'source_in'     => 'manual',
+                'ip_in'         => $ip,
+                'user_agent_in' => $ua,
+                'device_label'  => $device,
+                'timezone'      => $tz ?: null,
+                'lat_in'        => $lat,
+                'lng_in'        => $lng,
+            ]);
+
+            return [
+                'ok'      => (bool) $id,
+                'message' => $id ? 'Entrada registrada.' : 'No se pudo registrar la entrada.',
+                'row'     => $id ? $this->find($id) : null,
+            ];
+        }
+
+        if ($action !== 'out') {
+            return ['ok' => false, 'message' => 'Acción inválida.', 'row' => $row];
+        }
+
+        if (! $row || empty($row['check_in_at']) || ! empty($row['check_out_at'])) {
+            return ['ok' => false, 'message' => 'No hay una entrada abierta para cerrar.', 'row' => $row];
+        }
+
+        $this->skipValidation(true);
+        $ok = (bool) $this->update((int) $row['id'], [
+            'check_out_at'    => $now,
+            'source_out'      => 'manual',
+            'ip_out'          => $ip,
+            'user_agent_out'  => $ua,
+            'lat_out'         => $lat,
+            'lng_out'         => $lng,
+        ]);
+        $this->skipValidation(false);
+
+        return [
+            'ok'      => $ok,
+            'message' => $ok ? 'Salida registrada.' : 'No se pudo registrar la salida.',
+            'row'     => $ok ? $this->find((int) $row['id']) : $row,
+        ];
+    }
+
+    private function labelFromUserAgent(string $ua): string
+    {
+        if ($ua === '') {
+            return 'Desconocido';
+        }
+        if (stripos($ua, 'Mobile') !== false || stripos($ua, 'Android') !== false) {
+            return 'Móvil';
+        }
+        if (stripos($ua, 'iPhone') !== false || stripos($ua, 'iPad') !== false) {
+            return 'iOS';
+        }
+
+        return 'Escritorio';
     }
 
     public function todaysOpenForUser(int $userId): ?array
