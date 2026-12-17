@@ -5,6 +5,7 @@ namespace App\Libraries;
 use App\Models\System\AlertModel;
 use App\Models\System\AlertUserModel;
 use App\Models\Users\UserActivityLogsModel;
+use CodeIgniter\Shield\Entities\User;
 
 /**
  * Servicio central del sistema de alertas y notificaciones.
@@ -39,6 +40,112 @@ class AlertService
     {
         $this->alertModel     = new AlertModel();
         $this->alertUserModel = new AlertUserModel();
+    }
+
+    /**
+     * ¿El usuario puede ver esta alerta? Única puerta para topbar, historial y plugins.
+     *
+     * - Si hay required_permission: debe cumplirlo (con alias de área, p. ej. hr.view|hr.edit).
+     * - Incidencia RH asignada a esa persona: sí, aunque no tenga hr.view (es su aviso).
+     * - Módulo RH/nómina sin permiso: no (soporte no ve documentos faltantes ni nóminas).
+     */
+    public function userMaySeeAlert(User $user, object $alert): bool
+    {
+        $ref = strtolower((string) ($alert->reference_type ?? ''));
+        $isAuto = (int) ($alert->is_auto ?? 0) === 1;
+        if (! $isAuto && $ref === 'incidence') {
+            return true;
+        }
+
+        $perm = trim((string) ($alert->required_permission ?? ''));
+        if ($perm !== '') {
+            return $this->userCanAny($user, $this->expandPermissionAliases($perm));
+        }
+
+        $area = $this->permissionsForModule((string) ($alert->module ?? ''));
+        if ($area === []) {
+            return true;
+        }
+
+        return $this->userCanAny($user, $area);
+    }
+
+    /**
+     * @param list<object> $alerts
+     * @return list<object>
+     */
+    public function filterForUser(User $user, array $alerts): array
+    {
+        return array_values(array_filter(
+            $alerts,
+            fn ($alert) => is_object($alert) && $this->userMaySeeAlert($user, $alert)
+        ));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function expandPermissionAliases(string $permission): array
+    {
+        return match ($permission) {
+            'hr.view', 'hr.edit', 'hr.employees' => ['hr.view', 'hr.edit', 'hr.employees'],
+            'catalog.manage-suppliers', 'purchasing.suppliers' => [
+                'catalog.manage-suppliers',
+                'purchasing.suppliers',
+            ],
+            'catalog.access', 'catalog.manage' => ['catalog.access', 'catalog.manage'],
+            default => [$permission],
+        };
+    }
+
+    /**
+     * Permisos que abren un módulo de alerta cuando no vino required_permission.
+     *
+     * @return list<string>
+     */
+    public function permissionsForModule(string $module): array
+    {
+        $key = strtolower(trim($module));
+        $key = strtr($key, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u']);
+
+        if ($key === '' || in_array($key, ['sistema', 'system', 'general'], true)) {
+            return [];
+        }
+
+        if (
+            in_array($key, ['rh', 'hr'], true)
+            || str_contains($key, 'recurso')
+        ) {
+            return ['hr.view', 'hr.edit', 'hr.employees'];
+        }
+
+        if (in_array($key, ['nomina', 'payroll'], true) || str_contains($key, 'nomina')) {
+            return ['hr.manage-payroll'];
+        }
+
+        if (in_array($key, ['proveedores', 'compras', 'purchasing', 'suppliers'], true)) {
+            return ['catalog.manage-suppliers', 'purchasing.suppliers', 'purchasing.access'];
+        }
+
+        if (in_array($key, ['catalogo', 'catalog', 'inventario', 'inventory'], true)) {
+            return ['catalog.access', 'catalog.manage'];
+        }
+
+        return [];
+    }
+
+    /**
+     * @param list<string> $permissions
+     */
+    private function userCanAny(User $user, array $permissions): bool
+    {
+        foreach ($permissions as $permission) {
+            if ($permission !== '' && $user->can($permission)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // ────────────────────────────────────────────────────────────────────────
@@ -159,19 +266,42 @@ class AlertService
 
         $db = \Config\Database::connect();
 
-        // Consulta unificada: usuarios con permiso vía grupo O vía asignación directa
-        $sql = "
-            SELECT DISTINCT u.id
-            FROM users u
-            LEFT JOIN auth_groups_users agu ON agu.user_id = u.id
-            LEFT JOIN auth_groups_permissions agp ON agp.group_id = agu.group_id AND agp.permission = ?
-            LEFT JOIN auth_users_permissions aup ON aup.user_id = u.id AND aup.permission = ?
-            WHERE (agp.permission IS NOT NULL OR aup.permission IS NOT NULL)
-              AND u.deleted_at IS NULL
-        ";
+        // Shield 1.1: permisos directos en auth_permissions_users; grupos en
+        // auth_groups_users.group (nombre). La matriz AuthGroups admite comodines (hr.*).
+        $groups = $this->groupsGrantingPermission($permission);
+        $userIds = [];
 
-        $rows = $db->query($sql, [$permission, $permission])->getResultArray();
-        $userIds = array_column($rows, 'id');
+        $direct = $db->table('auth_permissions_users')
+            ->select('user_id')
+            ->where('permission', $permission)
+            ->get()
+            ->getResultArray();
+        foreach ($direct as $row) {
+            $userIds[] = (int) $row['user_id'];
+        }
+
+        if ($groups !== []) {
+            $byGroup = $db->table('auth_groups_users')
+                ->select('user_id')
+                ->whereIn('group', $groups)
+                ->get()
+                ->getResultArray();
+            foreach ($byGroup as $row) {
+                $userIds[] = (int) $row['user_id'];
+            }
+        }
+
+        $userIds = array_values(array_unique(array_filter($userIds)));
+
+        if ($userIds !== []) {
+            $alive = $db->table('users')
+                ->select('id')
+                ->whereIn('id', $userIds)
+                ->where('deleted_at', null)
+                ->get()
+                ->getResultArray();
+            $userIds = array_map(static fn ($row) => (int) $row['id'], $alive);
+        }
 
         if (empty($userIds)) {
             log_message('info', 'AlertService::assignByPermission — Sin usuarios con permiso: ' . $permission);
@@ -179,6 +309,46 @@ class AlertService
         }
 
         return $this->assignToUsers($alertId, $userIds);
+    }
+
+    /**
+     * Grupos cuyo matrix Shield cubre el permiso (coincidencia exacta o prefijo.*).
+     *
+     * @return list<string>
+     */
+    private function groupsGrantingPermission(string $permission): array
+    {
+        $matrix = config('AuthGroups')->matrix ?? [];
+        $groups = [];
+
+        foreach ($matrix as $group => $grantedList) {
+            if (! is_array($grantedList)) {
+                continue;
+            }
+            foreach ($grantedList as $granted) {
+                if ($this->permissionMatches((string) $granted, $permission)) {
+                    $groups[] = (string) $group;
+                    break;
+                }
+            }
+        }
+
+        return $groups;
+    }
+
+    private function permissionMatches(string $granted, string $needed): bool
+    {
+        if ($granted === $needed || $granted === '*') {
+            return true;
+        }
+
+        if (str_ends_with($granted, '.*')) {
+            $prefix = substr($granted, 0, -1);
+
+            return str_starts_with($needed, $prefix);
+        }
+
+        return false;
     }
 
     /**
@@ -268,16 +438,11 @@ class AlertService
             ->where('sys_alert_user.is_read', 0)
             ->where('sys_alerts.deleted_at', null)
             ->orderBy('sys_alerts.created_at', 'DESC')
-            ->limit($limit)
             ->findAll();
 
-        // Filtrar por permisos Shield: solo mostrar alertas cuyo permiso el usuario posea
-        return array_values(array_filter($alerts, function ($alert) use ($user) {
-            if (empty($alert->required_permission)) {
-                return true;
-            }
-            return $user->can($alert->required_permission);
-        }));
+        $visible = $this->filterForUser($user, $alerts);
+
+        return array_slice($visible, 0, max(1, $limit));
     }
 
     /**
@@ -289,6 +454,11 @@ class AlertService
     {
         if ($limit < 1) {
             return ['data' => [], 'total' => $this->countAllByUser($userId)];
+        }
+
+        $user = auth()->getProvider()->findById($userId);
+        if (! $user) {
+            return ['data' => [], 'total' => 0];
         }
 
         $builder = $this->alertUserModel
@@ -310,18 +480,14 @@ class AlertService
             ')
             ->join('sys_alerts', 'sys_alerts.id = sys_alert_user.alert_id')
             ->where('sys_alert_user.user_id', $userId)
-            ->where('sys_alerts.deleted_at', null);
+            ->where('sys_alerts.deleted_at', null)
+            ->orderBy('sys_alerts.created_at', 'DESC');
 
-        $total = $builder->countAllResults(false);
-
-        $data = $builder
-            ->orderBy('sys_alerts.created_at', 'DESC')
-            ->limit($limit, $offset)
-            ->findAll();
+        $visible = $this->filterForUser($user, $builder->findAll());
 
         return [
-            'data'  => $data,
-            'total' => $total,
+            'data'  => array_slice($visible, $offset, $limit),
+            'total' => count($visible),
         ];
     }
 
@@ -330,11 +496,7 @@ class AlertService
      */
     public function countAllByUser(int $userId): int
     {
-        return $this->alertUserModel
-            ->join('sys_alerts', 'sys_alerts.id = sys_alert_user.alert_id')
-            ->where('sys_alert_user.user_id', $userId)
-            ->where('sys_alerts.deleted_at', null)
-            ->countAllResults();
+        return $this->getAllByUserSlice($userId, 0, 1)['total'];
     }
 
     /**
@@ -366,8 +528,20 @@ class AlertService
      */
     public function getUnreadCount(int $userId): int
     {
-        // Alinear contador del topbar con getUnreadByUser (filtro por required_permission).
-        return count($this->getUnreadByUser($userId, 500));
+        $user = auth()->getProvider()->findById($userId);
+        if (! $user) {
+            return 0;
+        }
+
+        $alerts = $this->alertUserModel
+            ->select('sys_alerts.required_permission, sys_alerts.module, sys_alerts.reference_type')
+            ->join('sys_alerts', 'sys_alerts.id = sys_alert_user.alert_id')
+            ->where('sys_alert_user.user_id', $userId)
+            ->where('sys_alert_user.is_read', 0)
+            ->where('sys_alerts.deleted_at', null)
+            ->findAll();
+
+        return count($this->filterForUser($user, $alerts));
     }
 
     // ────────────────────────────────────────────────────────────────────────

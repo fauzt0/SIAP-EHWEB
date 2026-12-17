@@ -109,6 +109,7 @@ $canPay          = $canManage && in_array($status, ['draft', 'approved'], true);
                             <th>Deducciones</th>
                             <th>Neto</th>
                             <th>Método Pago</th>
+                            <th>Cuenta / cheque</th>
                             <th>Estatus</th>
                             <th class="text-center">Acciones</th>
                         </tr>
@@ -132,6 +133,17 @@ $canPay          = $canManage && in_array($status, ['draft', 'approved'], true);
                             <td>$<?= number_format($ded, 2) ?></td>
                             <td class="fw-semibold">$<?= number_format((float) ($e['net_amount'] ?? 0), 2) ?></td>
                             <td><?= esc($paymentMethods[$e['payment_method'] ?? ''] ?? ($e['payment_method'] ?? '—')) ?></td>
+                            <td class="small">
+                                <?php if (($e['payment_method'] ?? '') === 'check' && ! empty($e['check_serial'])): ?>
+                                    Cheque <?= esc($e['check_serial']) ?>
+                                <?php elseif (in_array($e['payment_method'] ?? '', ['bank_transfer', 'card'], true)): ?>
+                                    <?php if (! empty($e['origin_account'])): ?>Origen: <?= esc($e['origin_account']) ?><br><?php endif; ?>
+                                    <?php if (! empty($e['payment_account'])): ?>Destino: <?= esc($e['payment_account']) ?><?php endif; ?>
+                                    <?php if (empty($e['origin_account']) && empty($e['payment_account'])): ?>—<?php endif; ?>
+                                <?php else: ?>
+                                    —
+                                <?php endif; ?>
+                            </td>
                             <td><span class="badge bg-<?= $payColor ?>"><?= esc($paymentStatuses[$payStatus] ?? $payStatus) ?></span></td>
                             <td class="text-nowrap">
                                 <a href="<?= route_to('hr.payroll.receipt', (int) $e['id']) ?>" class="btn btn-outline-secondary btn-sm" title="Recibo" target="_blank">
@@ -150,6 +162,9 @@ $canPay          = $canManage && in_array($status, ['draft', 'approved'], true);
                                     data-isr="<?= esc((string) ($e['isr'] ?? 0), 'attr') ?>"
                                     data-other="<?= esc((string) ($e['other_deductions'] ?? 0), 'attr') ?>"
                                     data-method="<?= esc($e['payment_method'] ?? 'bank_transfer', 'attr') ?>"
+                                    data-check-serial="<?= esc($e['check_serial'] ?? '', 'attr') ?>"
+                                    data-origin="<?= esc($e['origin_account'] ?? '', 'attr') ?>"
+                                    data-account="<?= esc($e['payment_account'] ?? '', 'attr') ?>"
                                     data-notes="<?= esc($e['notes'] ?? '', 'attr') ?>">
                                     <i class="fas fa-edit"></i>
                                 </button>
@@ -222,6 +237,18 @@ $canPay          = $canManage && in_array($status, ['draft', 'approved'], true);
                         <div class="col-md-4">
                             <label class="form-label">Otras deducciones</label>
                             <input type="number" step="0.01" name="other_deductions" id="edit-other" class="form-control">
+                        </div>
+                        <div class="col-md-4 js-pay-check">
+                            <label class="form-label">Serial de cheque</label>
+                            <input type="text" name="check_serial" id="edit-check-serial" class="form-control" maxlength="40">
+                        </div>
+                        <div class="col-md-4 js-pay-acc">
+                            <label class="form-label">Cuenta origen</label>
+                            <input type="text" name="origin_account" id="edit-origin" class="form-control" maxlength="34">
+                        </div>
+                        <div class="col-md-4 js-pay-acc">
+                            <label class="form-label">Cuenta de pago</label>
+                            <input type="text" name="payment_account" id="edit-account" class="form-control" maxlength="34">
                         </div>
                         <div class="col-12">
                             <label class="form-label">Notas</label>
@@ -322,7 +349,17 @@ function postShow(url, extra, reload) {
     });
 }
 
+function togglePayFields() {
+    var method = document.getElementById('edit-method') ? document.getElementById('edit-method').value : '';
+    document.querySelectorAll('.js-pay-check').forEach(function (el) { el.style.display = method === 'check' ? '' : 'none'; });
+    document.querySelectorAll('.js-pay-acc').forEach(function (el) {
+        el.style.display = (method === 'bank_transfer' || method === 'card') ? '' : 'none';
+    });
+}
+
 function bindShowActions() {
+    var methodSel = document.getElementById('edit-method');
+    if (methodSel) methodSel.addEventListener('change', togglePayFields);
     var approve = document.getElementById('btn-approve');
     if (approve) {
         approve.addEventListener('click', function () {
@@ -360,7 +397,11 @@ function bindShowActions() {
             document.getElementById('edit-isr').value = editBtn.dataset.isr || 0;
             document.getElementById('edit-other').value = editBtn.dataset.other || 0;
             document.getElementById('edit-method').value = editBtn.dataset.method || 'bank_transfer';
+            document.getElementById('edit-check-serial').value = editBtn.dataset.checkSerial || '';
+            document.getElementById('edit-origin').value = editBtn.dataset.origin || '';
+            document.getElementById('edit-account').value = editBtn.dataset.account || '';
             document.getElementById('edit-notes').value = editBtn.dataset.notes || '';
+            togglePayFields();
             bootstrap.Modal.getOrCreateInstance(document.getElementById('edit-entry-modal')).show();
             return;
         }

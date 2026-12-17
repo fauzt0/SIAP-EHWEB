@@ -52,4 +52,3 @@ No borrar: sirven como contexto de decisiones y commits históricos.
 | [Tables_suppliers.md](../Tables_suppliers.md) | Esquema referencia proveedores/OC |
 | [README.md](../README.md) | Notas de entorno + starter CI4 |
 | [ESTATUS_ENTREGA.md](../ESTATUS_ENTREGA.md) | Handoff antiguo — ver aviso al inicio del archivo |
-| [SISTEMA_ALERTA_NOTIFICACIONES.MD](../SISTEMA_ALERTA_NOTIFICACIONES.MD) | Legacy CI3 — ver aviso; vigente: doc §21 |

@@ -167,6 +167,17 @@ $payColor      = $payStatus === 'paid' ? 'success' : ($payStatus === 'partial' ?
                 <?php if (! empty($entry['payment_reference'])): ?>
                 <div class="small">Referencia: <?= esc($entry['payment_reference']) ?></div>
                 <?php endif; ?>
+                <?php if (($entry['payment_method'] ?? '') === 'check' && ! empty($entry['check_serial'])): ?>
+                <div class="small">Cheque: <?= esc($entry['check_serial']) ?></div>
+                <?php endif; ?>
+                <?php if (in_array($entry['payment_method'] ?? '', ['bank_transfer', 'card'], true)): ?>
+                    <?php if (! empty($entry['origin_account'])): ?>
+                    <div class="small">Cuenta origen: <?= esc($entry['origin_account']) ?></div>
+                    <?php endif; ?>
+                    <?php if (! empty($entry['payment_account'])): ?>
+                    <div class="small">Cuenta de pago: <?= esc($entry['payment_account']) ?></div>
+                    <?php endif; ?>
+                <?php endif; ?>
             </div>
         </div>
 

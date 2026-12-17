@@ -25,6 +25,7 @@ class HrEmploymentModel extends Model
         'daily_salary',
         'payroll_type',
         'payment_method',
+        'origin_account',
         'alimony_percent',
         'alimony_fixed_amount',
         'isr_retention',
@@ -96,7 +97,7 @@ class HrEmploymentModel extends Model
         ],
         'payment_method'  => [
             'label' => 'Forma de Pago',
-            'rules' => 'required|in_list[transferencia,efectivo,cheque]'
+            'rules' => 'required|in_list[transferencia,efectivo,cheque,tarjeta]'
         ],
         'corporate_email' => [
             'label' => 'Email Corporativo',

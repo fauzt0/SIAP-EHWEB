@@ -113,7 +113,7 @@ Task 007 detectó que `FinPurchaseOrderModel`, `FinExpenseModel` y `FinRecurring
 El scheduler `RecurringExpenseScheduler` copia `category_id` de la plantilla (que puede ser `NULL`), pero la columna original tenía `NOT NULL`. Task 007 exige la migración `2026-08-18-120500` para corregirlo. **Verificar que la migración efectivamente corrió.**
 
 #### 🟡 Riesgo MEDIO — Task 004a: Integración CHISA → CI4
-`SISTEMA_ALERTA_NOTIFICACIONES.MD` documenta el sistema legacy (CI3, sin filtrado por usuario, sin persistencia, polling cada 2 min). El `004_sistema_alertas_notificaciones.md` propone reemplazarlo con el sistema CI4 (`AlertService` + `sys_alerts` + `sys_alert_user`). Verificar que el frontend NO mezcle el sistema viejo con el nuevo.
+El md legacy `SISTEMA_ALERTA_NOTIFICACIONES.MD` (CI3, sin filtrado por usuario) se eliminó: la fuente de verdad es `DOCUMENTACION_TECNICA.md` §21 (`AlertService` + `sys_alerts` + `sys_alert_user`, visibilidad por permiso Shield). Plan histórico: `004_sistema_alertas_notificaciones.md`.
 
 #### 🟢 Riesgo BAJO — Tasks 001/002: Uploads
 Task 001 (documentos de sucursal) usa `FCPATH . 'uploads/organization/'` (correcto, §18 público). Task 002 (justificaciones HR) usa `WRITEPATH . 'uploads/hr/justifications/'` (correcto, documentos privados). Verificar consistencia.
@@ -570,7 +570,7 @@ Verificación 2026-09-18: `version` Null=NO Default=1; `change_source` Null=NO D
 
 El sistema tiene **dos generaciones** de alertas que NO deben confundirse:
 
-### Generación 1 — Legacy CHISA (CI3, documentado en `SISTEMA_ALERTA_NOTIFICACIONES.MD`)
+### Generación 1 — Legacy CHISA (CI3; el md `SISTEMA_ALERTA_NOTIFICACIONES.MD` se retiró, vigente: DOCUMENTACION_TECNICA §21)
 - Sistema global sin filtrado por usuario.
 - Sin persistencia (solo consultas en tiempo real).
 - Polling cada 2 minutos con jQuery `$.get`.

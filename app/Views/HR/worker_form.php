@@ -424,10 +424,17 @@ $taxRegimes = [
                     <div class="col-md-4">
                       <label class="form-label fw-semibold" for="payment_method">Forma de Pago</label>
                       <select class="form-select" name="payment_method" id="payment_method">
-                        <?php foreach (['transferencia' => 'Transferencia','efectivo' => 'Efectivo','cheque' => 'Cheque'] as $val => $lbl): ?>
+                        <?php foreach (['transferencia' => 'Transferencia','tarjeta' => 'Tarjeta','cheque' => 'Cheque','efectivo' => 'Efectivo'] as $val => $lbl): ?>
                           <option value="<?= $val ?>" <?= ($employment->payment_method ?? '') === $val ? 'selected' : '' ?>><?= $lbl ?></option>
                         <?php endforeach; ?>
                       </select>
+                    </div>
+                    <div class="col-md-4 js-pay-account-fields">
+                      <label class="form-label fw-semibold" for="origin_account">Cuenta origen (empresa)</label>
+                      <input type="text" class="form-control font-monospace" name="origin_account" id="origin_account"
+                        maxlength="34" placeholder="Solo transferencia o tarjeta"
+                        value="<?= esc($employment->origin_account ?? '') ?>">
+                      <div class="form-text">Cuenta de la que sale el pago. La cuenta del trabajador es CLABE / número de cuenta.</div>
                     </div>
 
                     <h6 class="text-uppercase text-muted fw-bold mb-0 mt-4">Retenciones Fijas por Nómina</h6>
@@ -1088,6 +1095,19 @@ document.addEventListener('DOMContentLoaded', function () {
       $('#user_id').on('change', toggleManualNames);
       // Inicializar estado
       toggleManualNames();
+  }
+
+  function togglePayAccountFields() {
+      var method = document.getElementById('payment_method')?.value;
+      var show = method === 'transferencia' || method === 'tarjeta';
+      document.querySelectorAll('.js-pay-account-fields').forEach(function (el) {
+          el.style.display = show ? '' : 'none';
+      });
+  }
+  var payMethod = document.getElementById('payment_method');
+  if (payMethod) {
+      payMethod.addEventListener('change', togglePayAccountFields);
+      togglePayAccountFields();
   }
 
   if (!btnSave || !form) return;

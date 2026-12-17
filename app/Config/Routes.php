@@ -46,7 +46,7 @@ $routes->group('nat', function ($routes) { //equivalente a /admin o /erp
       $routes->get('permissions/([0-9]+)', 'Users\UserController::permissions/$1', ['as' => 'user.permissions', 'filter' => 'permission:admin.manage-users']);
       $routes->post('permissions_save/([0-9]+)', 'Users\UserController::permissions_save/$1', ['as' => 'user.permissions_save', 'filter' => 'permission:admin.manage-users']);
 
-      $routes->get('addPermission/(:num)/', 'Users\UserController::addPermission/$1', ['as' => 'user.permission']); //agregamos el permiso beta.access al usuario', 'Users\UserController::addPermission', ['as'  => 'user.permission']);
+      $routes->get('addPermission/(:num)/', 'Users\UserController::addPermission/$1', ['as' => 'user.permission', 'filter' => 'permission:admin.manage-users']);
 
       // Perfil del usuario en sesión
       $routes->get('profile', 'Users\UserController::profile', ['as' => 'user.profile']);
@@ -129,16 +129,16 @@ $routes->group('nat', function ($routes) { //equivalente a /admin o /erp
           $routes->get('/', 'HR\CatalogController::index', ['as' => 'hr.catalogs.index']);
           
           // Departamentos
-          $routes->post('departments/save', 'HR\CatalogController::saveDepartment', ['as' => 'hr.catalogs.department.save']);
-          $routes->post('departments/delete/(:num)', 'HR\CatalogController::deleteDepartment/$1', ['as' => 'hr.catalogs.department.delete']);
+          $routes->post('departments/save', 'HR\CatalogController::saveDepartment', ['as' => 'hr.catalogs.department.save', 'filter' => 'permission:hr.edit']);
+          $routes->post('departments/delete/(:num)', 'HR\CatalogController::deleteDepartment/$1', ['as' => 'hr.catalogs.department.delete', 'filter' => 'permission:hr.edit']);
           
           // Puestos
-          $routes->post('jobs/save', 'HR\CatalogController::saveJob', ['as' => 'hr.catalogs.job.save']);
-          $routes->post('jobs/delete/(:num)', 'HR\CatalogController::deleteJob/$1', ['as' => 'hr.catalogs.job.delete']);
+          $routes->post('jobs/save', 'HR\CatalogController::saveJob', ['as' => 'hr.catalogs.job.save', 'filter' => 'permission:hr.edit']);
+          $routes->post('jobs/delete/(:num)', 'HR\CatalogController::deleteJob/$1', ['as' => 'hr.catalogs.job.delete', 'filter' => 'permission:hr.edit']);
 
           // Turnos / Horarios
-          $routes->post('shifts/save', 'HR\CatalogController::saveShift', ['as' => 'hr.catalogs.shift.save']);
-          $routes->post('shifts/delete/(:num)', 'HR\CatalogController::deleteShift/$1', ['as' => 'hr.catalogs.shift.delete']);
+          $routes->post('shifts/save', 'HR\CatalogController::saveShift', ['as' => 'hr.catalogs.shift.save', 'filter' => 'permission:hr.edit']);
+          $routes->post('shifts/delete/(:num)', 'HR\CatalogController::deleteShift/$1', ['as' => 'hr.catalogs.shift.delete', 'filter' => 'permission:hr.edit']);
       });
 
       // ── Contratos y Plantillas ──────────────────────────────────────────
@@ -149,20 +149,20 @@ $routes->group('nat', function ($routes) { //equivalente a /admin o /erp
           $routes->get('templates/new', 'HR\ContractTemplateController::form', ['as' => 'hr.contracts.templates.new']);
           $routes->get('templates/edit/(:num)', 'HR\ContractTemplateController::form/$1', ['as' => 'hr.contracts.templates.edit']);
           $routes->get('templates/get-base-model', 'HR\ContractTemplateController::getBaseModel', ['as' => 'hr.contracts.templates.getBaseModel']);
-          $routes->post('templates/save', 'HR\ContractTemplateController::save', ['as' => 'hr.contracts.templates.save']);
-          $routes->post('templates/delete/(:num)', 'HR\ContractTemplateController::delete/$1', ['as' => 'hr.contracts.templates.delete']);
+          $routes->post('templates/save', 'HR\ContractTemplateController::save', ['as' => 'hr.contracts.templates.save', 'filter' => 'permission:hr.edit']);
+          $routes->post('templates/delete/(:num)', 'HR\ContractTemplateController::delete/$1', ['as' => 'hr.contracts.templates.delete', 'filter' => 'permission:hr.edit']);
 
           // Descarga y Gestión de Contratos del Trabajador
-          $routes->get('download/(:num)', 'HR\WorkerContractController::downloadContract/$1', ['as' => 'hr.contracts.download']);
-          $routes->get('history/(:num)', 'HR\WorkerContractController::contractHistory/$1', ['as' => 'hr.contracts.history']);
-          $routes->get('get_contracts/(:num)', 'HR\WorkerContractController::getContracts/$1');
+          $routes->get('download/(:num)', 'HR\WorkerContractController::downloadContract/$1', ['as' => 'hr.contracts.download', 'filter' => 'permission:hr.view']);
+          $routes->get('history/(:num)', 'HR\WorkerContractController::contractHistory/$1', ['as' => 'hr.contracts.history', 'filter' => 'permission:hr.view']);
+          $routes->get('get_contracts/(:num)', 'HR\WorkerContractController::getContracts/$1', ['as' => 'hr.contracts.get', 'filter' => 'permission:hr.view']);
           
           // Generación Manual Avanzada
-          $routes->get('generate/(:num)', 'HR\WorkerContractController::generateContractView/$1', ['as' => 'hr.contracts.generate']);
-          $routes->get('generate/(:num)/(:num)', 'HR\WorkerContractController::generateContractView/$1/$2', ['as' => 'hr.contracts.generate_edit']);
-          $routes->post('render-template', 'HR\WorkerContractController::getRenderedTemplateAjax', ['as' => 'hr.contracts.render_template']);
-          $routes->post('preview-raw', 'HR\WorkerContractController::previewPdfRaw', ['as' => 'hr.contracts.preview_raw']);
-          $routes->post('save-manual/(:num)', 'HR\WorkerContractController::saveManualContract/$1', ['as' => 'hr.contracts.save_manual']);
+          $routes->get('generate/(:num)', 'HR\WorkerContractController::generateContractView/$1', ['as' => 'hr.contracts.generate', 'filter' => 'permission:hr.edit']);
+          $routes->get('generate/(:num)/(:num)', 'HR\WorkerContractController::generateContractView/$1/$2', ['as' => 'hr.contracts.generate_edit', 'filter' => 'permission:hr.edit']);
+          $routes->post('render-template', 'HR\WorkerContractController::getRenderedTemplateAjax', ['as' => 'hr.contracts.render_template', 'filter' => 'permission:hr.edit']);
+          $routes->post('preview-raw', 'HR\WorkerContractController::previewPdfRaw', ['as' => 'hr.contracts.preview_raw', 'filter' => 'permission:hr.edit']);
+          $routes->post('save-manual/(:num)', 'HR\WorkerContractController::saveManualContract/$1', ['as' => 'hr.contracts.save_manual', 'filter' => 'permission:hr.edit']);
       });
 
       // ── Nóminas (Payroll) ──────────────────────────────────────────────
@@ -184,6 +184,10 @@ $routes->group('nat', function ($routes) { //equivalente a /admin o /erp
           $routes->post('schedule/update/(:num)', 'HR\PayrollController::updateSchedule/$1', ['as' => 'hr.payroll.schedule.update', 'filter' => 'permission:hr.manage-payroll']);
           $routes->post('schedule/delete/(:num)', 'HR\PayrollController::deleteSchedule/$1', ['as' => 'hr.payroll.schedule.delete', 'filter' => 'permission:hr.manage-payroll']);
       });
+
+      $routes->get('attendance', 'HR\AttendanceController::index', ['as' => 'hr.attendance.index']);
+      $routes->post('attendance/list_ajax', 'HR\AttendanceController::list_ajax', ['as' => 'hr.attendance.list_ajax']);
+      $routes->post('attendance/schedules_ajax', 'HR\AttendanceController::schedules_ajax', ['as' => 'hr.attendance.schedules_ajax']);
 
     }); // fin del grupo hr
 
@@ -342,6 +346,8 @@ $routes->group('nat', function ($routes) { //equivalente a /admin o /erp
         $routes->post('products/(:num)/stock/movement',    'Catalog\InventoryController::registerMovement/$1',['as' => 'catalog.inventory.movement', 'filter' => 'permission:catalog.manage']);
         $routes->post('products/(:num)/stock/min_alert',   'Catalog\InventoryController::updateMinAlert/$1',  ['as' => 'catalog.inventory.min_alert', 'filter' => 'permission:catalog.manage']);
     });
+
+        $routes->get('session/checkout-logout', 'HR\AttendanceController::checkoutLogout', ['as' => 'hr.attendance.checkout_logout']);
 
         // ── Sistema de Alertas / Notificaciones ─────────────────────────
         $routes->group('alerts', function ($routes) {

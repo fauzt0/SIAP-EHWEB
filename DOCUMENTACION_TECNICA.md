@@ -566,45 +566,59 @@ public const SERVICE_TYPE_GROUPS = [
 <a name="21-sistema-de-alertas-y-notificaciones"></a>
 ## 21. Sistema de Alertas y Notificaciones
 
-El sistema de alertas es un componente híbrido diseñado para notificar a los usuarios sobre eventos importantes, combinando alertas persistentes (almacenadas en la base de datos) con alertas dinámicas en tiempo real (generadas on-the-fly, estilo CHISA).
+El ERP notifica por **área y permiso Shield**, no de forma global. Un usuario de soporte **sin** `hr.view` / `hr.edit` / `hr.employees` / `hr.manage-payroll` **no** ve alertas de RH (expediente incompleto, contratos, horarios, vacaciones ni nóminas).
 
-### A. Arquitectura General
+Código vigente: `app/Libraries/AlertService.php`, `app/Controllers/System/AlertController.php`, `app/Views/Partials/loggedin_topbar.php`, historial `System/alerts_history.php`. Tablas: `sys_alerts`, `sys_alert_user`.
 
-El sistema se compone de los siguientes elementos clave:
+> El diseño “campana + detectores en vivo” viene de un ERP anterior. En SIAP ya hay persistencia, leído/no leído y **filtrado por permiso**. No usar stacks CI3 ni rutas `Notifications.php`.
 
-1.  **Alertas Almacenadas (Manuales):** Son alertas creadas programáticamente por los módulos de negocio a través de `AlertService::dispatch()`. Estas alertas se guardan en la tabla `sys_alerts`, se asignan a usuarios específicos y su estado (`leída`/`no leída`) persiste en la tabla pivote `sys_alert_user`.
-2.  **Alertas Automáticas (CHISA-style):** Son alertas generadas en tiempo real por métodos detectores privados en `AlertController.php`. Estas alertas consultan tablas operativas y existen solo mientras la condición persista en la base de datos. No se almacenan y no tienen estado de lectura.
-3.  **Frontend (TopBar):** Un componente JavaScript en `loggedin_topbar.php` consulta periódicamente (cada 60 segundos) el backend para obtener las alertas no leídas y las renderiza en un dropdown.
+### A. Arquitectura
 
-### B. Flujo de Obtención de Alertas (`AlertController::get_unread_ajax()`)
+1. **Almacenadas:** `AlertService::dispatch(..., requiredPermission: 'modulo.accion')` escribe `sys_alerts`, asigna solo a usuarios que hoy tienen ese permiso (`assignByPermission` usa `auth_permissions_users` + grupos Shield y la matriz `AuthGroups`, incluidos comodines `hr.*`) y guarda leído/no leído en `sys_alert_user`.
+2. **Automáticas:** métodos `_detect*()` en `AlertController`. Existen mientras la condición siga en BD; no se marcan como leídas.
+3. **Plugins:** hook `alert.detect` vía `PluginManager::runAlertDetectors($user)`; el resultado se filtra igual que las del ERP.
+4. **Topbar:** JS en `loggedin_topbar.php`, polling ~60 s a `alerts.get_unread`.
 
-1.  **Obtención de Alertas Almacenadas:** `AlertService::getUnreadByUser()` consulta las alertas persistentes no leídas para el usuario actual.
-2.  **Detección de Alertas Automáticas:** `AlertController::_detectAll()` ejecuta una serie de métodos privados (`_detect*()`) que consultan diversas tablas para identificar condiciones que requieren una alerta (ej., trabajadores sin datos, stock bajo). Estos detectores verifican los permisos del usuario antes de ejecutarse.
-3.  **Fusión y Límite:** Las alertas almacenadas y automáticas se fusionan (dando prioridad visual a las almacenadas) y se limitan para la visualización en el dropdown.
-4.  **Respuesta JSON:** Se devuelve una respuesta JSON unificada con las alertas para el frontend.
+**Puerta única de visibilidad:** `AlertService::userMaySeeAlert()` / `filterForUser()`. Se aplica al topbar, al contador, al historial y a los plugins. Tener la fila en `sys_alert_user` **no basta** si el usuario ya no tiene el permiso del área.
 
-### C. Detectores Automáticos
+Excepción: incidencia RH (`reference_type = incidence`) asignada **al trabajador** (aviso personal de retardo/falta), aunque no tenga `hr.view`.
 
-*   Cada detector es un método privado en `AlertController` (ej., `_detectWorkersMissingNss()`).
-*   Realiza una consulta directa a la base de datos para verificar una condición específica.
-*   Si la condición se cumple, construye un objeto `stdClass` con la estructura de una alerta, marcando `is_auto=1`.
-*   Estas alertas no se almacenan; desaparecen cuando la condición subyacente se corrige en la base de datos.
-*   Los errores en la ejecución de un detector son capturados (`_safeDetect()`) para no afectar al resto del sistema.
-*   **Inclusión en Historial:** Las alertas automáticas se incluyen en la respuesta de `history_ajax()`, permitiendo que aparezcan en la vista de historial completo junto a las alertas almacenadas.
+### B. Niveles (quién ve qué)
 
-### D. Interacción con el Frontend
+| Área | Detectores / tema | Permiso que abre la alerta |
+|------|-------------------|----------------------------|
+| RH expediente | NSS, RFC, CURP, banco, laborales, documentos, contrato, horario | `hr.view` **o** `hr.edit` **o** `hr.employees` |
+| RH vacaciones | solicitudes pendientes | `hr.edit` |
+| RH nómina | pagos de nómina pendientes | `hr.manage-payroll` |
+| Proveedores / compras | inactivos, RFC, OC, recurrentes | `catalog.manage-suppliers` **o** `purchasing.suppliers` |
+| Catálogo | stock bajo | `catalog.access` **o** `catalog.manage` |
+| Plugin | lo que declare `required_permission` | permiso del plugin; si falta, se infiere por `module` |
 
-#### 1. TopBar (`loggedin_topbar.php`)
+Grupos `admin` / `superadmin` / `hr` con `hr.*` ven todo RH. Un rol de soporte **sin** esos permisos no.
 
-*   **Polling:** El JavaScript en `loggedin_topbar.php` realiza una petición AJAX cada 60 segundos a `AlertController::get_unread_ajax()`.
-*   **Manejo de Clicks:**
-    *   **Alertas Automáticas (`is_auto=1`):** Al hacer click, el sistema solo navega a la URL de destino (`target_url`). No se marcan como leídas porque no están persistidas.
-    *   **Alertas Almacenadas (`is_auto=0`):** Al hacer click, el sistema envía una petición AJAX a `AlertController::mark_read_ajax()` para marcar la alerta como leída y luego navega a la `target_url`.
-*   **CSRF:** El token CSRF se maneja globalmente en el layout `user_loggedin_layout.php` y se actualiza en cada petición/respuesta AJAX para evitar errores de seguridad.
+### C. Flujo `get_unread_ajax()`
 
-#### 2. Formato de Respuesta (JSON)
+1. Almacenadas no leídas: `getUnreadByUser()` y luego `filterForUser()`.
+2. Automáticas: `_detectAll()` solo ejecuta detectores si `$user->can(...)`; `_safeDetect($metodo, 'permiso.clave')` estampa `required_permission`; al final otra vez `filterForUser()`.
+3. Se fusionan (primero almacenadas) y se recortan para el dropdown.
+4. JSON unificado para el frontend.
 
-Tanto `get_unread_ajax()` como `history_ajax()` devuelven alertas con el siguiente formato unificado:
+### D. Detectores automáticos
+
+* Método privado `_detect*()`, consulta operativa, `_buildAutoAlert()` (`is_auto=1`).
+* `_safeDetect()` aísla errores de un detector.
+* Entran también en `history_ajax()` (página 1, tipo “En vivo”).
+
+### E. Frontend
+
+#### Topbar
+
+* Polling AJAX a `AlertController::get_unread_ajax()`.
+* `is_auto=1`: solo navega a `target_url`.
+* `is_auto=0`: `mark_read_ajax()` y luego navega.
+* CSRF del layout; renovar token en cada respuesta.
+
+#### JSON
 
 ```json
 {
@@ -616,74 +630,43 @@ Tanto `get_unread_ajax()` como `history_ajax()` devuelven alertas con el siguien
   "icon": "fa-file-invoice",
   "target_url": "/nat/suppliers",
   "module": "Proveedores",
+  "required_permission": "catalog.manage-suppliers",
   "is_auto": 1,
   "is_read": 0,
   "created_at": "2026-06-12 18:30:00"
 }
 ```
 
-*   **`is_auto=1`:** Alerta automática (CHISA-style). `id` y `pivot_id` son siempre `0`.
-*   **`is_auto=0`:** Alerta almacenada. `id` y `pivot_id` contienen los IDs reales de las tablas `sys_alerts` y `sys_alert_user`.
+* `is_auto=1`: `id` y `pivot_id` son `0`.
+* `is_auto=0`: IDs reales de `sys_alerts` y `sys_alert_user`.
 
-#### 3. Historial de Notificaciones (`alerts_history.php`)
+#### Historial (`alerts_history.php`)
 
-*   **Fusión de Alertas:** La vista de historial (`AlertController::history_ajax()`) muestra tanto alertas almacenadas como alertas automáticas en una sola tabla. Las alertas automáticas aparecen primero en la página 1.
-*   **Identificación Visual:** Cada fila incluye una columna **Tipo** que distingue:
-    *   **En vivo** (badge azul `bg-info`): Alertas automáticas detectadas en tiempo real según condiciones de datos del sistema.
-    *   **Notificación** (badge gris claro): Alertas almacenadas persistentes despachadas manualmente vía `AlertService::dispatch()`.
-*   **Estado Diferenciado:**
-    *   Alertas automáticas muestran estado **Activa** (badge amarillo) y fecha **Tiempo real**.
-    *   Alertas almacenadas muestran estados **Nueva** / **Leída** con su timestamp real.
-*   **Marcado Masivo:** El botón "Marcar notificaciones como leídas" solo afecta a alertas almacenadas. Las alertas automáticas no se pueden marcar como leídas; desaparecen automáticamente cuando se corrige la condición subyacente en la base de datos.
-*   **Navegación:** El link "Ver todas las notificaciones" en el dropdown del topbar dirige a esta vista de historial completo.
+* Automáticas (“En vivo”) + almacenadas (“Notificación”), filtradas por permiso.
+* Masivo “marcar leídas” solo toca almacenadas.
 
-### E. Cómo Agregar un Nuevo Detector Automático
+### F. Nuevo detector automático
 
-Para añadir una nueva alerta dinámica (ej., "Órdenes de Compra Pendientes"):
-
-1.  **Definir la Ruta de Destino:** Asegúrate de que exista una ruta nombrada a la que la alerta pueda redirigir (ej., `route_to('purchase_orders.index')`).
-2.  **Crear el Método Detector en `AlertController`:**
-    *   Añade un nuevo método privado (ej., `_detectPendingPurchaseOrders()`) que contenga la lógica de consulta a la base de datos para detectar la condición.
-    *   Asegúrate de que el método devuelva un array de objetos `stdClass` con la estructura de alerta, utilizando `_buildAutoAlert()`.
-    *   **Ejemplo:**
-        ```php
-        private function _detectPendingPurchaseOrders(): array
-        {
-            $db    = db_connect();
-            $count = $db->table('fin_purchase_orders')
-                ->where('status', 'pendiente')
-                ->where('deleted_at', null)
-                ->countAllResults();
-
-            if ($count === 0) return [];
-
-            return [$this->_buildAutoAlert([
-                'type'       => 'info',
-                'icon'       => 'fa-shopping-cart',
-                'title'      => 'Órdenes de compra pendientes',
-                'message'    => $count . ' órdenes pendientes de recibir',
-                'module'     => 'Compras',
-                'target_url' => route_to('purchase_orders.index'),
-            ])];
-        }
-        ```
-3.  **Integrar en `_detectAll()`:**
-    *   Dentro del método `_detectAll()`, añade una condición de permiso y llama al nuevo detector usando `_safeDetect()`.
-    *   **Ejemplo:**
-        ```php
-        // En AlertController.php, dentro del método _detectAll()
-        if ($user->can('purchasing.access')) {
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectPendingPurchaseOrders'));
-        }
-        ```
-    *   Asegúrate de que el permiso (`purchasing.access`) sea apropiado para los usuarios que deben ver esta alerta.
-
-### F. Cómo Despachar una Alerta Almacenada (Manual)
-
-Desde cualquier controlador o servicio, puedes usar `AlertService::dispatch()`:
+1. Ruta nombrada de destino (`route_to(...)`).
+2. Método `_detect*()` que devuelve `_buildAutoAlert()`.
+3. En `_detectAll()`, **obligatorio** el `can()` del área y el segundo argumento de `_safeDetect` (queda en `required_permission`):
 
 ```php
-// Ejemplo: Despachar una alerta por un pago vencido a usuarios con permiso 'billing.access'
+if ($user->can('purchasing.suppliers') || $user->can('catalog.manage-suppliers')) {
+    $alerts = array_merge(
+        $alerts,
+        $this->_safeDetect('_detectPendingPurchaseOrders', 'catalog.manage-suppliers')
+    );
+}
+```
+
+No añadir un `_detect*` de RH (u otra área) sin ese `if`. Un usuario de soporte no debe ejecutar ni ver esa consulta.
+
+### G. Alerta almacenada (`dispatch`)
+
+`requiredPermission` es **obligatorio** para avisos de módulo (quién se asigna y quién la ve después).
+
+```php
 $alertService = new \App\Libraries\AlertService();
 $alertId = $alertService->dispatch(
     title: 'Pago de cliente vencido',
@@ -696,8 +679,16 @@ $alertId = $alertService->dispatch(
     referenceType: 'invoice',
     referenceId: $invoiceId
 );
+```
 
-if ($alertId === 0) {
-    // Manejar error si la alerta no pudo ser creada
-    log_message('error', 'No se pudo despachar la alerta de pago vencido.');
-}
+Sin `requiredPermission`, si `module` es RH/nómina/compras/catálogo, **no se muestra** a quien no tenga el área (salvo incidencia personal). No despachar alertas de expediente o nómina a todo el mundo.
+
+### H. Plugins
+
+En `alert.detect` devolver objetos con `title`/`message` y **`required_permission`** del plugin (ej. `notasinternas.access`). `runAlertDetectors()` llama a `filterForUser()`.
+
+### I. Cómo no implementar
+
+* Alertas globales iguales para todos.
+* Badge o lista hardcodeada en el tema.
+* Confiar solo en que el usuario esté en `sys_alert_user` sin volver a evaluar Shield.

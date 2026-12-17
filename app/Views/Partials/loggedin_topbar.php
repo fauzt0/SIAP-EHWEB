@@ -212,8 +212,8 @@
 					<a class="dropdown-item" href="<?= route_to('user.profile') ?>"><i class="align-middle me-1"
 							data-lucide="user"></i> Mi Perfil</a>
 					<div class="dropdown-divider"></div>
-					<a class="dropdown-item" href="<?= route_to('logout') ?>"><i class="align-middle me-1"
-							data-lucide="log-out"></i> Cerrar Sesión</a>
+					<a class="dropdown-item" href="<?= route_to('hr.attendance.checkout_logout') ?>"><i class="align-middle me-1"
+							data-lucide="log-out"></i> Cerrar sesión con check-out</a>
 				</div>
 
 			</li>

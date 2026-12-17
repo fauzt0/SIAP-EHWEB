@@ -309,6 +309,15 @@ class PayrollController extends BaseHrController
             'isr'               => (float) $this->request->getPost('isr'),
             'other_deductions'  => (float) $this->request->getPost('other_deductions'),
             'payment_method'    => (string) $this->request->getPost('payment_method'),
+            'check_serial'      => $this->request->getPost('check_serial') !== null
+                ? trim((string) $this->request->getPost('check_serial'))
+                : ($entry['check_serial'] ?? null),
+            'origin_account'    => $this->request->getPost('origin_account') !== null
+                ? trim((string) $this->request->getPost('origin_account'))
+                : ($entry['origin_account'] ?? null),
+            'payment_account'   => $this->request->getPost('payment_account') !== null
+                ? trim((string) $this->request->getPost('payment_account'))
+                : ($entry['payment_account'] ?? null),
             'notes'             => $this->request->getPost('notes') !== null
                 ? (string) $this->request->getPost('notes')
                 : ($entry['notes'] ?? null),
@@ -316,6 +325,16 @@ class PayrollController extends BaseHrController
                 ? (int) $this->request->getPost('worked_days')
                 : ($entry['worked_days'] ?? null),
         ];
+
+        if ($data['check_serial'] === '') {
+            $data['check_serial'] = null;
+        }
+        if ($data['origin_account'] === '') {
+            $data['origin_account'] = null;
+        }
+        if ($data['payment_account'] === '') {
+            $data['payment_account'] = null;
+        }
 
         if (! $this->entryModel->updateEntryFields($entryId, $data)) {
             $this->setOutputError('No se pudo actualizar la entrada.', $this->entryModel->errors());

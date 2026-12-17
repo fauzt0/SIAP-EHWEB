@@ -66,6 +66,19 @@ Events::on('login', static function ($user) {
         $logModel = new \App\Models\Users\UserActivityLogsModel();
         // Usamos la app para identificar si fue un success login de email/pwd, magic link, etc (opcional)
         $logModel->logActivity('login', 'El usuario inició sesión exitosamente en el sistema.', $user->id);
+
+        try {
+            $result = (new \App\Models\HR\HrAttendanceModel())->checkInOnLogin((int) $user->id);
+            if (! empty($result['inserted'])) {
+                $logModel->logActivity(
+                    'hr_checkin',
+                    'Check-in automático al primer inicio de sesión del día.',
+                    (int) $user->id
+                );
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Check-in RH en login: {msg}', ['msg' => $e->getMessage()]);
+        }
     }
 });
 
@@ -73,6 +86,12 @@ Events::on('logout', static function ($user) {
     if ($user && isset($user->id)) {
         $logModel = new \App\Models\Users\UserActivityLogsModel();
         $logModel->logActivity('logout', 'El usuario cerró su sesión.', $user->id);
+
+        try {
+            (new \App\Models\HR\HrAttendanceModel())->checkOutOnLogout((int) $user->id);
+        } catch (\Throwable $e) {
+            log_message('error', 'Check-out RH en logout: {msg}', ['msg' => $e->getMessage()]);
+        }
     }
 });
 

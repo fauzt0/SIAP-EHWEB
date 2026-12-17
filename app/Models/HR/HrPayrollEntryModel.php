@@ -10,6 +10,7 @@ class HrPayrollEntryModel extends Model
 
     public const PAYMENT_METHODS = [
         'bank_transfer' => 'Transferencia bancaria',
+        'card'          => 'Tarjeta',
         'cash'          => 'Efectivo',
         'check'         => 'Cheque',
         'other'         => 'Otro',
@@ -42,6 +43,9 @@ class HrPayrollEntryModel extends Model
         'benefits',
         'net_amount',
         'payment_method',
+        'check_serial',
+        'origin_account',
+        'payment_account',
         'payment_status',
         'payment_date',
         'payment_reference',
@@ -68,7 +72,10 @@ class HrPayrollEntryModel extends Model
         'bonuses'          => 'permit_empty|decimal',
         'benefits'         => 'permit_empty|decimal',
         'net_amount'       => 'permit_empty|decimal',
-        'payment_method'   => 'permit_empty|in_list[bank_transfer,cash,check,other]',
+        'payment_method'   => 'permit_empty|in_list[bank_transfer,card,cash,check,other]',
+        'check_serial'     => 'permit_empty|max_length[40]',
+        'origin_account'   => 'permit_empty|max_length[34]',
+        'payment_account'  => 'permit_empty|max_length[34]',
         'payment_status'   => 'permit_empty|in_list[pending,paid,partial]',
         'payment_date'     => 'permit_empty|valid_date',
         'payment_reference'=> 'permit_empty|max_length[100]',
@@ -278,9 +285,20 @@ class HrPayrollEntryModel extends Model
     {
         return match ($method) {
             'transferencia', 'bank_transfer' => 'bank_transfer',
+            'tarjeta', 'card'                => 'card',
             'efectivo', 'cash'               => 'cash',
             'cheque', 'check'                => 'check',
             default                          => 'bank_transfer',
         };
+    }
+
+    public static function methodUsesAccount(string $method): bool
+    {
+        return in_array($method, ['bank_transfer', 'card'], true);
+    }
+
+    public static function methodUsesCheck(string $method): bool
+    {
+        return $method === 'check';
     }
 }

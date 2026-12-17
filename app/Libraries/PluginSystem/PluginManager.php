@@ -237,7 +237,7 @@ class PluginManager
             }
         }
 
-        return $alerts;
+        return (new \App\Libraries\AlertService())->filterForUser($user, $alerts);
     }
 
     /**

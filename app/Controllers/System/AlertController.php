@@ -255,38 +255,38 @@ class AlertController extends BaseController
 
         // ── RH (expediente: quien puede ver/editar trabajadores) ───────────────
         if ($user->can('hr.view') || $user->can('hr.edit') || $user->can('hr.employees')) {
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersMissingNss'));
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersMissingRfc'));
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersMissingCurp'));
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersMissingBankData'));
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersMissingLaborData'));
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersMissingDocuments'));
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersWithoutActiveContract'));
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersWithoutSchedule'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersMissingNss', 'hr.view'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersMissingRfc', 'hr.view'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersMissingCurp', 'hr.view'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersMissingBankData', 'hr.view'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersMissingLaborData', 'hr.view'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersMissingDocuments', 'hr.view'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersWithoutActiveContract', 'hr.view'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectWorkersWithoutSchedule', 'hr.view'));
         }
 
         if ($user->can('hr.edit')) {
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectPendingVacationRequests'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectPendingVacationRequests', 'hr.edit'));
         }
 
         if ($user->can('hr.manage-payroll')) {
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectPendingPayrolls'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectPendingPayrolls', 'hr.manage-payroll'));
         }
 
         // ── Proveedores / compras (no mezclar con solo lectura de catálogo) ───
         if ($user->can('catalog.manage-suppliers') || $user->can('purchasing.suppliers')) {
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectSuppliersInactive'));
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectSuppliersMissingTaxId'));
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectOverdueRecurringExpenses'));
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectDueSoonRecurringExpenses'));
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectPendingPurchaseOrders'));
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectOverduePurchaseOrders'));
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectPoMissingDocuments'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectSuppliersInactive', 'catalog.manage-suppliers'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectSuppliersMissingTaxId', 'catalog.manage-suppliers'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectOverdueRecurringExpenses', 'catalog.manage-suppliers'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectDueSoonRecurringExpenses', 'catalog.manage-suppliers'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectPendingPurchaseOrders', 'catalog.manage-suppliers'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectOverduePurchaseOrders', 'catalog.manage-suppliers'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectPoMissingDocuments', 'catalog.manage-suppliers'));
         }
 
         // ── Catálogo / Inventario ─────────────────────────────────────────────
         if ($user->can('catalog.manage') || $user->can('catalog.access')) {
-            $alerts = array_merge($alerts, $this->_safeDetect('_detectLowStockProducts'));
+            $alerts = array_merge($alerts, $this->_safeDetect('_detectLowStockProducts', 'catalog.access'));
         }
 
         try {
@@ -297,16 +297,26 @@ class AlertController extends BaseController
             ]);
         }
 
-        return $alerts;
+        return (new AlertService())->filterForUser($user, $alerts);
     }
 
     /**
      * Ejecuta un detector capturando errores para no interrumpir el resto.
      */
-    private function _safeDetect(string $method): array
+    private function _safeDetect(string $method, ?string $requiredPermission = null): array
     {
         try {
-            return $this->{$method}();
+            $alerts = $this->{$method}();
+            if ($requiredPermission === null || $requiredPermission === '') {
+                return $alerts;
+            }
+            foreach ($alerts as $alert) {
+                if (is_object($alert) && empty($alert->required_permission)) {
+                    $alert->required_permission = $requiredPermission;
+                }
+            }
+
+            return $alerts;
         } catch (\Throwable $e) {
             log_message('error', 'AlertController::{method} — {message}', [
                 'method'  => $method,
@@ -879,16 +889,17 @@ class AlertController extends BaseController
     private function _buildAutoAlert(array $data): \stdClass
     {
         return (object) [
-            'id'         => 0,
-            'title'      => $data['title'] ?? 'Sin título',
-            'message'    => $data['message'] ?? '',
-            'type'       => $data['type'] ?? 'info',
-            'icon'       => $data['icon'] ?? 'fa-bell',
-            'target_url' => $data['target_url'] ?? '#',
-            'module'     => $data['module'] ?? 'Sistema',
-            'is_auto'    => 1,
-            'is_read'    => 0,
-            'created_at' => date('Y-m-d H:i:s'),
+            'id'                   => 0,
+            'title'                => $data['title'] ?? 'Sin título',
+            'message'              => $data['message'] ?? '',
+            'type'                 => $data['type'] ?? 'info',
+            'icon'                 => $data['icon'] ?? 'fa-bell',
+            'target_url'           => $data['target_url'] ?? '#',
+            'module'               => $data['module'] ?? 'Sistema',
+            'required_permission'  => $data['required_permission'] ?? null,
+            'is_auto'              => 1,
+            'is_read'              => 0,
+            'created_at'           => date('Y-m-d H:i:s'),
         ];
     }
 }

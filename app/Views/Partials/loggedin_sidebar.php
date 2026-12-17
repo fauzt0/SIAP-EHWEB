@@ -66,9 +66,11 @@
             <li class="sidebar-item <?= url_is('nat/hr') || url_is('nat/hr/workers') ? 'active' : '' ?>">
               <a class="sidebar-link" href="<?= base_url('nat/hr/workers') ?>">Trabajadores</a>
             </li>
+            <?php if (auth()->user()->can('hr.create')): ?>
             <li class="sidebar-item <?= url_is('nat/hr/worker/new') ? 'active' : '' ?>">
-              <a class="sidebar-link" href="<?= base_url('nat/hr/worker/new') ?>">Nuevo Ingreso</a>
+              <a class="sidebar-link" href="<?= route_to('hr.worker.new') ?>">Nuevo Ingreso</a>
             </li>
+            <?php endif; ?>
             <li class="sidebar-item <?= url_is('nat/hr/catalogs*') ? 'active' : '' ?>">
               <a class="sidebar-link" href="<?= base_url('nat/hr/catalogs') ?>">Catálogos</a>
             </li>
@@ -78,6 +80,11 @@
             <li class="sidebar-item <?= url_is('nat/hr/payroll*') ? 'active' : '' ?>">
               <a class="sidebar-link" href="<?= route_to('hr.payroll.index') ?>">
                 <i class="fas fa-fw fa-money-check-alt me-1"></i> Nóminas
+              </a>
+            </li>
+            <li class="sidebar-item <?= url_is('nat/hr/attendance*') ? 'active' : '' ?>">
+              <a class="sidebar-link" href="<?= route_to('hr.attendance.index') ?>">
+                <i class="fas fa-fw fa-user-clock me-1"></i> Asistencia
               </a>
             </li>
           </ul>

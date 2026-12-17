@@ -220,8 +220,14 @@ class HrPayrollPeriodModel extends Model
                 e.imss_fee,
                 e.infonavit_contribution,
                 e.isr_retention,
+                e.alimony_percent,
+                e.alimony_fixed_amount,
                 e.payment_method,
-                e.location_id
+                e.origin_account,
+                e.payroll_type,
+                e.location_id,
+                p.bank_clabe,
+                p.bank_account
             ')
             ->join('hr_employment_data e', 'e.profile_id = p.id')
             ->join('users', 'users.id = p.user_id', 'left')
@@ -234,6 +240,29 @@ class HrPayrollPeriodModel extends Model
         }
 
         return $builder->get()->getResultArray();
+    }
+
+    public function employmentPayrollTypeForPeriod(string $periodType): string
+    {
+        return match ($periodType) {
+            'weekly'  => 'semanal',
+            'monthly' => 'mensual',
+            default   => 'quincenal',
+        };
+    }
+
+    /**
+     * @param list<array<string, mixed>> $workers
+     * @return list<array<string, mixed>>
+     */
+    public function filterWorkersByPeriodType(array $workers, string $periodType): array
+    {
+        $wanted = $this->employmentPayrollTypeForPeriod($periodType);
+
+        return array_values(array_filter(
+            $workers,
+            static fn (array $w) => ($w['payroll_type'] ?? 'quincenal') === $wanted
+        ));
     }
 
     /**
@@ -272,6 +301,7 @@ class HrPayrollPeriodModel extends Model
         }
 
         $entryModel = new HrPayrollEntryModel();
+        $workers    = $this->filterWorkersByPeriodType($workers, (string) $periodType);
 
         foreach ($workers as $worker) {
             $currentSalary = (float) ($worker['current_salary'] ?? $worker['salary'] ?? 0);
@@ -290,7 +320,20 @@ class HrPayrollPeriodModel extends Model
             $imss      = round((float) ($worker['imss_fee'] ?? 0), 2);
             $infonavit = round((float) ($worker['infonavit_contribution'] ?? 0), 2);
             $isr       = round((float) ($worker['isr_retention'] ?? 0), 2);
-            $net       = round($gross - $imss - $infonavit - $isr, 2);
+            $alimony   = round((float) ($worker['alimony_fixed_amount'] ?? 0), 2);
+            $alimonyPct = (float) ($worker['alimony_percent'] ?? 0);
+            if ($alimonyPct > 0) {
+                $alimony += round($gross * ($alimonyPct / 100), 2);
+            }
+            $net = round($gross - $imss - $infonavit - $isr - $alimony, 2);
+
+            $payMethod = HrPayrollEntryModel::mapEmploymentPaymentMethod($worker['payment_method'] ?? null);
+            $payAccount = null;
+            $origin     = null;
+            if (HrPayrollEntryModel::methodUsesAccount($payMethod)) {
+                $payAccount = $worker['bank_clabe'] ?: ($worker['bank_account'] ?? null);
+                $origin     = $worker['origin_account'] ?? null;
+            }
 
             $entryModel->skipValidation(true)->insert([
                 'period_id'         => $periodId,
@@ -302,11 +345,13 @@ class HrPayrollPeriodModel extends Model
                 'imss_employee'     => $imss,
                 'infonavit'         => $infonavit,
                 'isr'               => $isr,
-                'other_deductions'  => 0,
+                'other_deductions'  => $alimony,
                 'bonuses'           => 0,
                 'benefits'          => 0,
                 'net_amount'        => $net,
-                'payment_method'    => HrPayrollEntryModel::mapEmploymentPaymentMethod($worker['payment_method'] ?? null),
+                'payment_method'    => $payMethod,
+                'origin_account'    => $origin,
+                'payment_account'   => $payAccount,
                 'payment_status'    => 'pending',
             ]);
         }

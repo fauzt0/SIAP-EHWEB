@@ -6,6 +6,8 @@ use CodeIgniter\Model;
 
 class HrWorkerScheduleModel extends Model
 {
+    use \App\Traits\DataTableTrait;
+
     protected $table            = 'hr_worker_schedules';
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;
@@ -28,6 +30,59 @@ class HrWorkerScheduleModel extends Model
         'shift_id'   => 'required|is_natural_no_zero',
         'start_date' => 'required|valid_date[Y-m-d]',
     ];
+
+    protected $datatableConfig = [
+        'column_order' => [
+            'worker_name',
+            'hr_cat_shifts.name',
+            'hr_worker_schedules.start_date',
+            'hr_cat_shifts.start_time',
+            'hr_cat_shifts.end_time',
+            'hr_cat_shifts.work_days',
+        ],
+        'column_search' => [
+            'hp.first_name',
+            'hp.last_name',
+            'users.first_name',
+            'users.last_name',
+            'hr_cat_shifts.name',
+        ],
+        'order' => ['hr_worker_schedules.start_date' => 'DESC'],
+    ];
+
+    protected function _get_datatables_query($postData = [])
+    {
+        $this->builder()
+            ->select("
+                hr_worker_schedules.*,
+                TRIM(CONCAT(
+                    COALESCE(NULLIF(hp.first_name, ''), users.first_name, ''),
+                    ' ',
+                    COALESCE(NULLIF(hp.last_name, ''), users.last_name, '')
+                )) AS worker_name,
+                hr_cat_shifts.name AS shift_name,
+                hr_cat_shifts.start_time,
+                hr_cat_shifts.end_time,
+                hr_cat_shifts.work_days
+            ", false)
+            ->join('hr_profiles hp', 'hp.id = hr_worker_schedules.profile_id', 'left')
+            ->join('users', 'users.id = hp.user_id', 'left')
+            ->join('hr_cat_shifts', 'hr_cat_shifts.id = hr_worker_schedules.shift_id', 'left');
+
+        if (! empty($postData['filter_profile_id'])) {
+            $this->builder()->where('hr_worker_schedules.profile_id', (int) $postData['filter_profile_id']);
+        }
+
+        if (! empty($postData['filter_date_from'])) {
+            $this->builder()->where('hr_worker_schedules.start_date >=', $postData['filter_date_from']);
+        }
+
+        if (! empty($postData['filter_date_to'])) {
+            $this->builder()->where('hr_worker_schedules.start_date <=', $postData['filter_date_to']);
+        }
+
+        $this->_apply_datatables_filters($postData);
+    }
 
     /**
      * Horario vigente del trabajador (turno activo no eliminado).
