@@ -50,24 +50,29 @@ class UserSeeder extends Seeder
         foreach ($testUsers as $userData) {
             // Verificamos que no exista previamente por email o username para no duplicar en multiples seedings
             $existing = $users->findByCredentials(['email' => $userData['email']]);
-            
-            if (!$existing) {
-                $user = new User([
-                    'username'   => $userData['username'],
-                    'email'      => $userData['email'],
-                    'password'   => $userData['password'],
-                    'first_name' => $userData['first_name'],
-                    'last_name'  => $userData['last_name'],
-                ]);
 
-                $users->save($user);
-                
-                // Obtenemos el usuario recién guardado para asociarle el grupo
-                $savedUser = $users->findById($users->getInsertID());
-                
-                if ($savedUser) {
-                    $savedUser->addGroup($userData['role']);
+            if ($existing) {
+                if (method_exists($existing, 'activate')) {
+                    $existing->activate();
                 }
+                continue;
+            }
+
+            $user = new User([
+                'username'   => $userData['username'],
+                'email'      => $userData['email'],
+                'password'   => $userData['password'],
+                'first_name' => $userData['first_name'],
+                'last_name'  => $userData['last_name'],
+            ]);
+
+            $users->save($user);
+
+            $savedUser = $users->findById($users->getInsertID());
+
+            if ($savedUser) {
+                $savedUser->addGroup($userData['role']);
+                $savedUser->activate();
             }
         }
         

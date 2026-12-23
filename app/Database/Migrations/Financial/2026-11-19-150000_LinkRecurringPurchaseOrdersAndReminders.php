@@ -50,6 +50,7 @@ class LinkRecurringPurchaseOrdersAndReminders extends Migration
                 ],
             ]);
             $this->db->query('ALTER TABLE fin_expenses ADD INDEX idx_expense_po (purchase_order_id)');
+            $this->db->resetDataCache();
         }
 
         if (! $this->db->tableExists('fin_supplier_reminder_logs')) {
